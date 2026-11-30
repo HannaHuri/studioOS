@@ -24,6 +24,7 @@ import {
 import { partsToText, type CaseDocOption, type PromptPart } from "./complexPrompt";
 import { DetailedInline, putDetailedDraft, hasDetailedDraft, type DetailedHandle } from "./detailedQuestion";
 import { PromptTablePanel } from "./promptTable";
+import { CasePicker } from "./casePicker";
 import { Bot, GripHorizontal, GripVertical, Maximize2, MessageSquare, Star } from "lucide-react";
 import { usePathname } from "next/navigation";
 
@@ -1220,7 +1221,8 @@ function ChatArea({ dev, lite, isDark, conversationKey, inUseName, onClearInUse,
   // so it may grow nearly to the top. Past the cap it scrolls inside.
   // The corner button opens it to (almost) the full height for long writing, and closes it back.
   const [inputExpanded, setInputExpanded] = useState(false);
-  const [inputLong, setInputLong] = useState(false);          // 4+ lines: the expand button shows
+  const [inputLong, setInputLong] = useState(false);          // 5+ lines: the start greeting folds away
+  const [inputMulti, setInputMulti] = useState(false);        // 2+ lines: the expand button shows (as in ChatGPT, and the PM's spec)
   const [winH, setWinH] = useState(800);
   useEffect(() => {
     const on = () => setWinH(window.innerHeight);
@@ -1235,6 +1237,8 @@ function ChatArea({ dev, lite, isDark, conversationKey, inUseName, onClearInUse,
     const fit = () => {
       el.style.height = "auto";                                // measure from scratch, so it shrinks too
       setInputLong(!!inputText && el.scrollHeight > 96);
+      setInputMulti(!!inputText && el.scrollHeight > 24);
+      if (inputExpanded) { el.style.height = ""; return; }     // in the big window it fills the window
       // An empty field is one line by definition — measuring it can read a stretched box before
       // the first layout settles, and the field would open at its full height for no text at all.
       el.style.height = inputText ? `${Math.min(el.scrollHeight, growCap)}px` : "24px";
@@ -1245,6 +1249,37 @@ function ChatArea({ dev, lite, isDark, conversationKey, inUseName, onClearInUse,
   }, [inputText, isEmpty, messages.length, inputExpanded, growCap]);
   // sending, or clearing the field, closes the big editor
   useEffect(() => { if (!inputText) setInputExpanded(false); }, [inputText]);
+  // a detailed question has its own editor, so the big window gives way to it
+  useEffect(() => { if (detailedOpen) setInputExpanded(false); }, [detailedOpen]);
+  // The big window is the same input box, lifted over the page: the same field, menu, upload and
+  // send, so everything works in both. A spacer keeps its place below so the page doesn't jump.
+  const inputBoxRef = useRef<HTMLDivElement>(null);
+  const [casePickOpen, setCasePickOpen] = useState(false);
+  const [inputBoxH, setInputBoxH] = useState(0);
+  function openExpanded() {
+    setInputBoxH(inputBoxRef.current?.offsetHeight ?? 0);
+    setInputExpanded(true);
+    requestAnimationFrame(() => inputRef.current?.focus());
+  }
+  function closeExpanded() {
+    setInputExpanded(false);
+    requestAnimationFrame(() => inputRef.current?.focus());
+  }
+
+  function renderFieldsNote() {
+    if (!fieldsLeft.length) return null;
+    return (
+      <div className="px-3 text-[12.5px]" dir="rtl" style={{ color: isDark ? dk.textMuted : c.textLight, fontFamily: "Noto Sans Hebrew, Noto Sans, sans-serif" }}>
+          {fieldsWarn ? (
+            <>
+              נשארו שדות למילוי: {fieldsLeft.map((f) => `[${f}]`).join(", ")}
+              <span className="mx-1.5">·</span>
+              <button onClick={() => handleSend(true)} className="hover:underline" style={{ color: isDark ? dk.blue : c.primary }}>שליחה בכל זאת</button>
+            </>
+          ) : fieldsLeft.length === 1 ? "שדה אחד למילוי" : `${fieldsLeft.length} שדות למילוי · Tab למעבר`}
+        </div>
+    );
+  }
 
   // ── Input box (shared between empty and normal state) ──────────────────
   function renderInput() {
@@ -1272,15 +1307,35 @@ function ChatArea({ dev, lite, isDark, conversationKey, inUseName, onClearInUse,
           <span style={{ fontWeight: 600 }}>הנחיות למשתמשים:</span> {notesShown}
         </div>
       )}
+      {inputExpanded && <div aria-hidden style={{ height: inputBoxH }} />}
+      {inputExpanded && (
+        <div
+          className="fixed inset-0 z-[60]"
+          style={{ backgroundColor: "rgba(15,23,42,0.32)" }}
+          onMouseDown={closeExpanded}
+        />
+      )}
       <div
-        className="relative rounded-lg border flex flex-col gap-2 px-3 pt-3 pb-2"
+        ref={inputBoxRef}
+        role={inputExpanded ? "dialog" : undefined}
+        aria-modal={inputExpanded || undefined}
+        aria-label={inputExpanded ? "שדה הכתיבה המורחב" : undefined}
+        className={`relative rounded-lg border flex flex-col gap-2 ${inputExpanded ? "px-4 pt-4 pb-3" : "px-3 pt-3 pb-2"}`}
         style={{
           borderColor: isDark ? dk.border : c.inputBorder,
-          boxShadow: "0px 2px 15px 0px rgba(0,0,0,0.05)",
+          boxShadow: inputExpanded ? "0px 8px 32px 0px rgba(0,0,0,0.16)" : "0px 2px 15px 0px rgba(0,0,0,0.05)",
           backgroundColor: isDark ? dk.input : "white",
+          // lifted over the page: up to 960 wide, centred, 48 from the top and bottom of the screen
+          ...(inputExpanded ? { position: "fixed", zIndex: 61, top: 48, bottom: 48, left: 24, right: 24, marginInline: "auto", maxWidth: 960 } : {}),
         }}
         dir="rtl"
       >
+        {/* the uploaded document's row sits outside the field, so in the big window it's shown inside, above the text */}
+        {inputExpanded && draft && (
+          <div className="flex" dir="rtl" style={{ paddingLeft: "36px" }}>
+            <DraftStrip name={draft.name} isDark={isDark} onRemove={draftRemovable ? () => setDraft(null) : undefined} downloadUrl={draft.url} />
+          </div>
+        )}
         {docLocked && !inputText ? (
           // Locked, the question line shows it: a grey well with a lock, the next step written in it
           <div
@@ -1308,13 +1363,14 @@ function ChatArea({ dev, lite, isDark, conversationKey, inUseName, onClearInUse,
           <textarea
             ref={inputRef}
             rows={1}
-            className="w-full bg-transparent outline-none text-right text-[16px] resize-none docs-scroll"
-            style={{ color: isDark ? dk.text : c.text, fontFamily: "Noto Sans Hebrew, sans-serif", minHeight: "24px", maxHeight: `${growCap}px`, lineHeight: "1.5", paddingLeft: inputLong ? "28px" : undefined, ...RTL_RIGHT_SCROLL }}
+            className={`w-full bg-transparent outline-none text-right text-[16px] resize-none docs-scroll ${inputExpanded ? "flex-1 min-h-0" : ""}`}
+            style={{ color: isDark ? dk.text : c.text, fontFamily: "Noto Sans Hebrew, sans-serif", minHeight: "24px", maxHeight: inputExpanded ? "none" : `${growCap}px`, lineHeight: "1.5", paddingLeft: inputMulti || inputExpanded ? "32px" : undefined, ...RTL_RIGHT_SCROLL }}
             value={inputText}
             disabled={docLocked}
             onChange={(e) => { setInputText(e.target.value); if (!e.target.value) setPromptNotes(null); }}
             // Enter still sends — Shift+Enter is the way to a new line, as it is everywhere else
             onKeyDown={(e) => {
+              if (e.key === "Escape" && inputExpanded) { e.preventDefault(); closeExpanded(); return; }
               if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); }
               // Tab moves from field to field while there are any left
               if (e.key === "Tab" && !e.shiftKey && fieldsLeft.length) { e.preventDefault(); selectField(e.currentTarget.selectionEnd); }
@@ -1327,76 +1383,23 @@ function ChatArea({ dev, lite, isDark, conversationKey, inUseName, onClearInUse,
             autoFocus={isEmpty}
           />
         )}
-        {/* Expand / collapse — in the field's top-left corner, once the text runs past a few lines */}
-        {!detailedOpen && !(docLocked && !inputText) && inputLong && !inputExpanded && (
+        {/* Expand / collapse — in the field's top-left corner, once the text runs past a few lines;
+            its name follows the state, as its tooltip and for screen readers */}
+        {!detailedOpen && !(docLocked && !inputText) && (inputMulti || inputExpanded) && (
           <button
-            onClick={() => setInputExpanded(true)}
-            title="הגדלת שדה הכתיבה"
-            aria-label="הגדלת שדה הכתיבה"
+            onClick={inputExpanded ? closeExpanded : openExpanded}
+            title={inputExpanded ? "הקטנת שדה הכתיבה" : "הגדלת שדה הכתיבה"}
+            aria-label={inputExpanded ? "הקטנת שדה הכתיבה" : "הגדלת שדה הכתיבה"}
             className="absolute size-7 flex items-center justify-center rounded transition-colors"
-            style={{ top: "8px", left: "8px", color: c.iconGray, backgroundColor: isDark ? dk.input : "white" }}
+            style={{ top: inputExpanded ? "12px" : "8px", left: inputExpanded ? "12px" : "8px", color: c.iconGray, backgroundColor: isDark ? dk.input : "white" }}
             onMouseEnter={e => { e.currentTarget.style.backgroundColor = c.hoverBg; }}
             onMouseLeave={e => { e.currentTarget.style.backgroundColor = isDark ? dk.input : "white"; }}
           >
-            <Maximize2 size={16} />
+            {inputExpanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
           </button>
         )}
-        {/* The big writing window — opens over the page, the same text as the field below it */}
-        {inputExpanded && (
-          <div
-            className="fixed inset-0 z-[60] flex items-center justify-center px-6"
-            style={{ backgroundColor: "rgba(15,23,42,0.32)" }}
-            onMouseDown={(e) => { if (e.target === e.currentTarget) { setInputExpanded(false); requestAnimationFrame(() => inputRef.current?.focus()); } }}
-          >
-            <div
-              dir="rtl"
-              className="relative w-full max-w-[960px] rounded-lg border flex flex-col gap-2 px-4 pt-4 pb-3"
-              style={{ height: "calc(100vh - 96px)", borderColor: isDark ? dk.border : c.inputBorder, backgroundColor: isDark ? dk.input : "white", boxShadow: "0px 8px 32px 0px rgba(0,0,0,0.16)" }}
-            >
-              <textarea
-                autoFocus
-                dir="rtl"
-                value={inputText}
-                onChange={(e) => setInputText(e.target.value)}
-                onFocus={(e) => { const n = e.currentTarget.value.length; e.currentTarget.setSelectionRange(n, n); }}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") { e.preventDefault(); setInputExpanded(false); requestAnimationFrame(() => inputRef.current?.focus()); }
-                  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); }
-                }}
-                className="flex-1 w-full bg-transparent outline-none text-right text-[16px] resize-none docs-scroll"
-                style={{ color: isDark ? dk.text : c.text, fontFamily: "Noto Sans Hebrew, sans-serif", lineHeight: "1.5", paddingLeft: "32px", ...RTL_RIGHT_SCROLL }}
-              />
-              <button
-                onClick={() => { setInputExpanded(false); requestAnimationFrame(() => inputRef.current?.focus()); }}
-                title="הקטנת שדה הכתיבה"
-                aria-label="הקטנת שדה הכתיבה"
-                className="absolute size-7 flex items-center justify-center rounded transition-colors"
-                style={{ top: "12px", left: "12px", color: c.iconGray }}
-                onMouseEnter={e => { e.currentTarget.style.backgroundColor = c.hoverBg; }}
-                onMouseLeave={e => { e.currentTarget.style.backgroundColor = "transparent"; }}
-              >
-                <Minimize2 size={16} />
-              </button>
-              <div className="flex items-center gap-1.5" dir="ltr">
-                <button
-                  onClick={sendOff ? undefined : () => handleSend()}
-                  aria-disabled={sendOff}
-                  className="size-8 flex items-center justify-center rounded border flex-shrink-0 transition-colors"
-                  style={{ borderColor: isDark ? dk.border : c.border, color: c.iconGray, opacity: sendOff ? 0.4 : 1, cursor: sendOff ? "default" : "pointer" }}
-                  title="שלח"
-                  onMouseEnter={e => { if (!sendOff) e.currentTarget.style.backgroundColor = c.hoverBg; }}
-                  onMouseLeave={e => { e.currentTarget.style.backgroundColor = "transparent"; }}
-                >
-                  <ArrowUp size={17} />
-                </button>
-                <div className="flex-1" />
-                <span className="text-[12px]" dir="rtl" style={{ color: isDark ? dk.textMuted : c.textLight, fontFamily: "Noto Sans Hebrew, sans-serif" }}>
-                  Enter לשליחה · Shift+Enter לשורה חדשה · Esc לסגירה
-                </span>
-              </div>
-            </div>
-          </div>
-        )}
+        {/* in the big window the [fields] note comes inside, above the actions, where it can be seen */}
+        {inputExpanded && renderFieldsNote()}
         <div className="flex items-center gap-1.5" dir="ltr">
           {/* Send button — becomes a stop button while an agent run is in progress */}
           <button
@@ -1448,8 +1451,14 @@ function ChatArea({ dev, lite, isDark, conversationKey, inUseName, onClearInUse,
 
           {/* Scope selector — temporarily hidden: dev says it doesn't yet work together with agent mode. Kept here (and the lab page has a working copy) so it's easy to bring back once compatible. */}
 
-          {/* Spacer */}
-          <div className="flex-1" />
+          {/* Spacer — in the big window it carries the keys' hint */}
+          <div className="flex-1 min-w-0 flex justify-center">
+            {inputExpanded && (
+              <span className="truncate text-[12px]" dir="rtl" style={{ color: isDark ? dk.textMuted : c.textLight, fontFamily: "Noto Sans Hebrew, sans-serif" }}>
+                Enter לשליחה · Shift+Enter לשורה חדשה · Esc לסגירה
+              </span>
+            )}
+          </div>
 
           {/* Case info — nudged right so its icon lines up with the input text above it, while the
               button keeps its full, comfortable hover padding (not trimmed on one side). */}
@@ -1505,7 +1514,7 @@ function ChatArea({ dev, lite, isDark, conversationKey, inUseName, onClearInUse,
                   dir="rtl"
                   className="absolute z-50 rounded px-2.5 py-1.5 text-[12.5px] leading-snug whitespace-nowrap text-right pointer-events-none"
                   style={{
-                    ...(isEmpty ? { top: "calc(100% + 6px)" } : { bottom: "calc(100% + 6px)" }),
+                    ...(isEmpty && !inputExpanded ? { top: "calc(100% + 6px)" } : { bottom: "calc(100% + 6px)" }),
                     right: 0, // its right edge on the icon's, like the text it reads with
                     backgroundColor: c.text, color: "white", fontFamily: "Noto Sans Hebrew, sans-serif",
                   }}
@@ -1515,8 +1524,11 @@ function ChatArea({ dev, lite, isDark, conversationKey, inUseName, onClearInUse,
                 </span>
               )}
             </span>}
-            {/* Case info — aligned to the right, hoverable */}
+            {/* Case info — aligned to the right, hoverable; opens the case picker. In the big window
+                the click first shrinks it back, so the picker never opens over a window (Hanna, 2026-11-30) */}
             <button
+              onClick={() => { if (inputExpanded) setInputExpanded(false); setCasePickOpen(true); }}
+              title={inputExpanded ? "החלפת תיק (שדה הכתיבה יוקטן)" : "החלפת תיק"}
               className="flex items-center gap-1.5 min-w-0 overflow-hidden max-w-[380px] h-8 px-2 rounded transition-colors"
               dir="rtl"
               style={{ backgroundColor: "transparent" }}
@@ -1539,17 +1551,9 @@ function ChatArea({ dev, lite, isDark, conversationKey, inUseName, onClearInUse,
         </div>
       </div>
       {/* the [fields] note sits under the input, outside it */}
-      {fieldsLeft.length > 0 && (
-        <div className="px-3 text-[12.5px]" dir="rtl" style={{ color: isDark ? dk.textMuted : c.textLight, fontFamily: "Noto Sans Hebrew, Noto Sans, sans-serif" }}>
-          {fieldsWarn ? (
-            <>
-              נשארו שדות למילוי: {fieldsLeft.map((f) => `[${f}]`).join(", ")}
-              <span className="mx-1.5">·</span>
-              <button onClick={() => handleSend(true)} className="hover:underline" style={{ color: isDark ? dk.blue : c.primary }}>שליחה בכל זאת</button>
-            </>
-          ) : fieldsLeft.length === 1 ? "שדה אחד למילוי" : `${fieldsLeft.length} שדות למילוי · Tab למעבר`}
-        </div>
-      )}
+      {!inputExpanded && renderFieldsNote()}
+      <CasePicker open={casePickOpen} isDark={isDark} initial={CURRENT_CASES.map((k) => k.num)}
+        onClose={() => { setCasePickOpen(false); requestAnimationFrame(() => inputRef.current?.focus()); }} />
       </div>
     );
   }
@@ -1697,7 +1701,7 @@ function ChatArea({ dev, lite, isDark, conversationKey, inUseName, onClearInUse,
 
   // ── The draft's actions menu ──────────────────────────────────────────
   function renderUploadNotice() {
-    return uploadError && <UploadLimitToast note={uploadError} onClose={() => setUploadError(null)} />;
+    return uploadError && <UploadLimitToast note={uploadError} onClose={() => setUploadError(null)} over={inputExpanded} />;
   }
 
   // ── The task menu (fixed position) ───────────────────────────────────
@@ -3169,9 +3173,10 @@ function ExampleModal({
 // A one-time notice, not field validation: it says why the file wasn't taken in and waits to be closed,
 // rather than sitting above the input and vanishing as soon as something is typed. Drawn as the
 // design's attention toast, centred over the chat column just above the disclaimer footer.
-function UploadLimitToast({ note, onClose }: { note: string; onClose: () => void }) {
+function UploadLimitToast({ note, onClose, over }: { note: string; onClose: () => void; over?: boolean }) {
   return (
-    <div className="absolute left-0 right-0 flex justify-center px-4 pointer-events-none z-[45]" style={{ bottom: FOOTER_HEIGHT + 12 }}>
+    // over the big writing window, when it's open, so a refused file is seen there too
+    <div className={`absolute left-0 right-0 flex justify-center px-4 pointer-events-none ${over ? "z-[62]" : "z-[45]"}`} style={{ bottom: over ? 72 : FOOTER_HEIGHT + 12 }}>
       <div
         dir="rtl"
         role="alert"
