@@ -24,6 +24,7 @@ import {
 import { partsToText, type CaseDocOption, type PromptPart } from "./complexPrompt";
 import { DetailedInline, putDetailedDraft, hasDetailedDraft, type DetailedHandle } from "./detailedQuestion";
 import { PromptTablePanel } from "./promptTable";
+import { CasePicker } from "./casePicker";
 import { Bot, GripHorizontal, GripVertical, Maximize2, MessageSquare, Star } from "lucide-react";
 import { usePathname } from "next/navigation";
 
@@ -1253,6 +1254,7 @@ function ChatArea({ dev, lite, isDark, conversationKey, inUseName, onClearInUse,
   // The big window is the same input box, lifted over the page: the same field, menu, upload and
   // send, so everything works in both. A spacer keeps its place below so the page doesn't jump.
   const inputBoxRef = useRef<HTMLDivElement>(null);
+  const [casePickOpen, setCasePickOpen] = useState(false);
   const [inputBoxH, setInputBoxH] = useState(0);
   function openExpanded() {
     setInputBoxH(inputBoxRef.current?.offsetHeight ?? 0);
@@ -1281,7 +1283,6 @@ function ChatArea({ dev, lite, isDark, conversationKey, inUseName, onClearInUse,
 
   // ── Input box (shared between empty and normal state) ──────────────────
   function renderInput() {
-    const CaseTag = inputExpanded ? "div" : "button";
     return (
       <div className="flex flex-col gap-2">
       {/* Example in use — set from the examples panel's ⋮ menu */}
@@ -1523,14 +1524,16 @@ function ChatArea({ dev, lite, isDark, conversationKey, inUseName, onClearInUse,
                 </span>
               )}
             </span>}
-            {/* Case info — aligned to the right, hoverable. In the big window it's text only: picking a
-                case opens a window of its own, and a window over a window is too much (Hanna, 2026-11-30) */}
-            <CaseTag
+            {/* Case info — aligned to the right, hoverable; opens the case picker. In the big window
+                the click first shrinks it back, so the picker never opens over a window (Hanna, 2026-11-30) */}
+            <button
+              onClick={() => { if (inputExpanded) setInputExpanded(false); setCasePickOpen(true); }}
+              title={inputExpanded ? "החלפת תיק (שדה הכתיבה יוקטן)" : "החלפת תיק"}
               className="flex items-center gap-1.5 min-w-0 overflow-hidden max-w-[380px] h-8 px-2 rounded transition-colors"
               dir="rtl"
-              style={{ backgroundColor: "transparent", cursor: inputExpanded ? "default" : undefined }}
-              onMouseEnter={inputExpanded ? undefined : (e: React.MouseEvent<HTMLElement>) => (e.currentTarget.style.backgroundColor = c.hoverBg)}
-              onMouseLeave={inputExpanded ? undefined : (e: React.MouseEvent<HTMLElement>) => (e.currentTarget.style.backgroundColor = "transparent")}
+              style={{ backgroundColor: "transparent" }}
+              onMouseEnter={e => (e.currentTarget.style.backgroundColor = c.hoverBg)}
+              onMouseLeave={e => (e.currentTarget.style.backgroundColor = "transparent")}
             >
               <FolderOpen size={15} style={{ color: c.iconGray, flexShrink: 0 }} />
               <span className="truncate text-[14px]" style={{ color: isDark ? dk.text : c.text, fontFamily: "Noto Sans Hebrew, Noto Sans, sans-serif" }}>
@@ -1543,12 +1546,14 @@ function ChatArea({ dev, lite, isDark, conversationKey, inUseName, onClearInUse,
               {CURRENT_CASES.length > 1 && (
                 <span className="flex-shrink-0 text-[14px]" style={{ color: "#0068f5" }}>+{CURRENT_CASES.length - 1}</span>
               )}
-            </CaseTag>
+            </button>
           </div>
         </div>
       </div>
       {/* the [fields] note sits under the input, outside it */}
       {!inputExpanded && renderFieldsNote()}
+      <CasePicker open={casePickOpen} isDark={isDark} initial={CURRENT_CASES.map((k) => k.num)}
+        onClose={() => { setCasePickOpen(false); requestAnimationFrame(() => inputRef.current?.focus()); }} />
       </div>
     );
   }
