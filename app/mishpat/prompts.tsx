@@ -1421,7 +1421,8 @@ export function PromptEditor({
   // fields, and asks whose name it goes out under.
   const [share, setShare] = useState(false);
   // a new prompt can go into the favorites as it's made; it starts ticked, since it was written to be used
-  const [favNew, setFavNew] = useState(true);
+  // a new prompt starts as a favorite; an edited one starts as it is (dev, 2026-12-07: offer it in editing too)
+  const [favNew, setFavNew] = useState(() => (mode === "new" || mode === "fromMessage" ? true : !!initial?.fav));
   const [anon, setAnon] = useState(false);
   // optional notes for whoever uses the prompt once it's shared; they never go into the chat
   const [userNotes, setUserNotes] = useState(initial?.userNotes ?? "");
@@ -1499,7 +1500,7 @@ export function PromptEditor({
       source: "mine",
       // Saving a question that was sent came from pressing a star, so it lands starred; a new
       // prompt follows its own "שמירה במועדפים" tick; forking someone else's does not star it.
-      fav: keep ? keep.fav : (mode === "new" || mode === "fromMessage") && favNew,
+      fav: favNew,
     }, share ? { anon } : undefined);
   };
 
@@ -1669,7 +1670,7 @@ export function PromptEditor({
           </div>
 
           {/* saving a question from the chat no longer has to mean a favorite (2026-11-08) */}
-          {(mode === "new" || mode === "fromMessage") && (
+          {(
             <button onClick={() => setFavNew((v) => !v)} className="flex items-center gap-2 mt-4 text-[13px]" style={{ color: textCol }}>
               <span
                 className="size-[16px] flex-none flex items-center justify-center rounded-[3px]"
@@ -1677,16 +1678,20 @@ export function PromptEditor({
               >
                 {favNew && <Check size={12} style={{ color: "white" }} />}
               </span>
+              {/* the table's favorites mark, so it reads as the same thing (Hanna, 2026-12-07) */}
+              <Bookmark size={13} style={{ color: c.iconGray }} />
               שמירה כפרומפט מועדף
             </button>
           )}
-          <button onClick={toggleShare} className={`flex items-center gap-2 ${mode === "new" ? "mt-3" : "mt-4"} text-[13px]`} style={{ color: textCol }}>
+          <button onClick={toggleShare} className={`flex items-center gap-2 mt-3 text-[13px]`} style={{ color: textCol }}>
             <span
               className="size-[16px] flex-none flex items-center justify-center rounded-[3px]"
               style={{ border: `1px solid ${share ? c.primary : isDark ? dk.border : c.border}`, backgroundColor: share ? c.primary : "transparent" }}
             >
               {share && <Check size={12} style={{ color: "white" }} />}
             </span>
+            {/* the share icon, so both rows line up icon + text (Hanna, 2026-12-07) */}
+            <FolderUsers size={13} style={{ color: c.iconGray }} />
             שיתוף עם כל המשתמשים
           </button>
 
