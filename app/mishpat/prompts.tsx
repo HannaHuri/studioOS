@@ -17,12 +17,13 @@
    ────────────────────────────────────────────────────────────────────────── */
 
 import { useReveal } from "./reveal";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   Bookmark, Check, ChevronDown, Eye, Pin, PinOff, Info, MoreHorizontal, Pencil, Plus, Save, Search,
   Star, Trash2, User, Users, X, Copy, BadgeCheck, LibraryBig, Maximize2, Minimize2, WandSparkles, MessageCircle, TriangleAlert,
   createLucideIcon,
+  ChevronLeft,
 } from "lucide-react";
 import { c, dk, RED, FONT } from "./theme";
 import { UseExampleIcon } from "./icons";
@@ -1654,20 +1655,10 @@ export function PromptEditor({
           <div className="text-[12.5px] mt-3 mb-1.5" style={{ color: subCol }}>
             סיווג — קובע באילו תיקים הפרומפט יוצג לך בפאנל, ולפי מה אחרים ימצאו אותו אם ישותף
           </div>
-          <div className="flex items-start gap-2 flex-wrap">
-            {([
-              { t: "ערכאה", v: court, o: COURTS, set: setCourt, w: 130 },
-              { t: "תחום", v: caseType, o: CASE_TYPES, set: pickCaseType, w: 140 },
-              { t: "תת תחום", v: matter, o: mattersOf(caseType), set: setMatter, w: 150 },
-              { t: "שלב בתיק", v: stage, o: STAGES, set: setStage, w: 140 },
-            ] as const).map(({ t, v, o, set, w }) => (
-              <div key={t}>
-                <div className="text-[12px] mb-1" style={{ color: subCol }}>{t}</div>
-                <Dropdown label={t} value={v} options={[...o]} onChange={set} isDark={isDark} width={w} noAny
-                  disabledHint={t === "תת תחום" && caseType === GENERAL ? "יש לבחור קודם תחום" : undefined} />
-              </div>
-            ))}
-          </div>
+          <ClassifyPicker
+            court={court} setCourt={setCourt} caseType={caseType} pickCaseType={pickCaseType}
+            matter={matter} setMatter={setMatter} stage={stage} setStage={setStage} isDark={isDark}
+          />
 
           {/* saving a question from the chat no longer has to mean a favorite (2026-11-08) */}
           {(
@@ -2005,6 +1996,150 @@ export function QuestionActions({ isDark, onSave, onShare }: { isDark: boolean; 
           <FolderUsers size={15} />
         </button>
       )}
+    </div>
+  );
+}
+
+// ── Classification as things to tap (mock, 2026-12-08: Hanna wanted it more inviting) ──
+// Every option is on screen, so choosing is one tap and the choice is visible at a glance:
+// court as a segmented row, תחום as chips (its sub-topics open under it), stage as a timeline.
+function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMatter, stage, setStage, isDark }: {
+  court: string; setCourt: (v: string) => void; caseType: string; pickCaseType: (v: string) => void;
+  matter: string; setMatter: (v: string) => void; stage: string; setStage: (v: string) => void; isDark: boolean;
+}) {
+  const subCol = isDark ? dk.textMuted : c.textLight;
+  const textCol = isDark ? dk.text : c.text;
+  const line = isDark ? dk.border : c.inputBorder;
+  const onBg = isDark ? "#243354" : "#f0f5ff";
+  const onCol = isDark ? dk.blue : c.primary;
+  const label = (t: string) => <div className="text-[12px] mb-1.5" style={{ color: subCol }}>{t}</div>;
+  const chip = (v: string, on: boolean, pick: () => void) => (
+    <button
+      key={v} onClick={pick}
+      className="h-7 px-3 rounded-full text-[12.5px] transition-colors hover:border-[#0073ea]"
+      style={{ border: `1px solid ${on ? onCol : line}`, backgroundColor: on ? onBg : "transparent", color: on ? onCol : textCol }}
+    >
+      {v}
+    </button>
+  );
+  // כללי looks the same in every row: its own chip, a thin divider, then that row's options
+  const row = (v: string, set: (v: string) => void, rest: React.ReactNode) => (
+    <div className="flex items-start gap-3">
+      {(() => {
+        // mock: ?gv=a..d compares ways to show כללי (Hanna, 2026-12-08)
+        const gv = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("gv") ?? "c" : "c";
+        const on = v === GENERAL;
+        if (gv === "a") return chip(GENERAL, on, () => set(GENERAL));
+        if (gv === "b")
+          return (
+            <button onClick={() => set(GENERAL)} className="h-7 px-3 flex-none rounded-full text-[12.5px]"
+              style={{ border: `1px dashed ${on ? onCol : line}`, color: on ? onCol : subCol, backgroundColor: on ? onBg : "transparent" }}>
+              {GENERAL}
+            </button>
+          );
+        // c: a framed chip in light grey text; picked, it turns blue like any choice (Hanna, 2026-12-08)
+        if (gv === "c")
+          return (
+            <button onClick={() => set(GENERAL)} className="h-7 px-3 flex-none rounded-full text-[12.5px]"
+              style={{ border: `1px solid ${on ? onCol : line}`, color: on ? onCol : subCol, backgroundColor: on ? onBg : "transparent" }}>
+              {GENERAL}
+            </button>
+          );
+        return (
+          <button onClick={() => set(GENERAL)} className="h-7 flex-none flex items-center gap-1.5 text-[12.5px]" style={{ color: on ? onCol : subCol }}>
+            <span className="size-[14px] rounded-full flex items-center justify-center" style={{ border: `1px solid ${on ? onCol : line}` }}>
+              {on && <span className="size-[8px] rounded-full" style={{ backgroundColor: onCol }} />}
+            </span>
+            {GENERAL}
+          </button>
+        );
+      })()}
+      <div className="flex-1 min-w-0">{rest}</div>
+    </div>
+  );
+  const matters = mattersOf(caseType).filter((x) => x !== GENERAL);
+  const stages = STAGES.filter((x) => x !== GENERAL);
+  const at = stages.indexOf(stage);
+  return (
+    <div className="flex flex-col gap-4">
+      <div>
+        {label("ערכאה")}
+        {row(court, setCourt, <div className="inline-flex rounded-[4px] overflow-hidden" style={{ border: `1px solid ${line}` }}>
+          {COURTS.filter((x) => x !== GENERAL).map((v, i) => (
+            <button
+              key={v} onClick={() => setCourt(v)}
+              className="h-7 px-4 text-[12.5px] transition-colors"
+              style={{ backgroundColor: court === v ? onBg : "transparent", color: court === v ? onCol : textCol, borderInlineStart: i ? `1px solid ${line}` : "none" }}
+            >
+              {v}
+            </button>
+          ))}
+        </div>)}
+      </div>
+
+      <div>
+        {label("תחום")}
+        {row(caseType, pickCaseType, <div className="flex flex-wrap gap-2">{CASE_TYPES.filter((x) => x !== GENERAL).map((v) => chip(v, caseType === v, () => pickCaseType(v)))}</div>)}
+        {caseType !== GENERAL && matters.length > 0 && (
+          <div className="mt-2 p-3 rounded-[4px]" style={{ backgroundColor: isDark ? dk.input : "#f4f6f9" }}>
+            {label(`תת תחום ב${caseType}`)}
+            {row(matter, setMatter, <div className="flex flex-wrap gap-2">{matters.map((v) => chip(v, matter === v, () => setMatter(v)))}</div>)}
+          </div>
+        )}
+      </div>
+
+      <div>
+        {label("שלב בתיק")}
+        {row(stage, setStage,
+          // mock: ?sv=a a process bar of arrow-shaped steps, ?sv=b square buttons with an arrow between
+          (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("sv") === "b") ? (
+          <div className="flex items-center flex-wrap gap-y-2">
+            {stages.map((v, i) => {
+              const on = i === at;
+              return (
+                <Fragment key={v}>
+                  {i > 0 && <ChevronLeft size={14} className="flex-none mx-1" style={{ color: isDark ? dk.textMuted : "#b9bdcc" }} />}
+                  <button
+                    onClick={() => setStage(v)}
+                    className="h-7 px-3 flex items-center rounded-[4px] text-[12.5px] whitespace-nowrap transition-colors hover:bg-[#f4f6f9]"
+                    style={{ border: `1px solid ${on ? onCol : line}`, backgroundColor: on ? onBg : undefined, color: on ? onCol : textCol }}
+                  >
+                    {v}
+                  </button>
+                </Fragment>
+              );
+            })}
+          </div>
+          ) : (
+          <div className="flex items-center flex-wrap gap-y-2">
+            {stages.map((v, i) => {
+              const on = i === at;
+              const first = i === 0;
+              const last = i === stages.length - 1;
+              // RTL: the point faces left (the next stage); every step but the first has a notch on its right
+              const clip = `polygon(${last ? "0 0" : "10px 0"}, 100% 0, ${first ? "100% 50%" : "calc(100% - 10px) 50%"}, 100% 100%, ${last ? "0 100%" : "10px 100%"}, ${last ? "0 50%" : "0 50%"})`;
+              return (
+                <button
+                  key={v}
+                  onClick={() => setStage(v)}
+                  className="h-7 flex items-center text-[12.5px] whitespace-nowrap transition-colors"
+                  style={{
+                    clipPath: clip,
+                    marginInlineStart: first ? 0 : -6,
+                    paddingInlineStart: first ? 12 : 20,
+                    paddingInlineEnd: last ? 12 : 18,
+                    backgroundColor: on ? onCol : isDark ? dk.input : "#eef0f6",
+                    color: on ? "white" : textCol,
+                    borderRadius: first ? "0 4px 4px 0" : last ? "4px 0 0 4px" : 0,
+                  }}
+                >
+                  {v}
+                </button>
+              );
+            })}
+          </div>
+          ))}
+      </div>
     </div>
   );
 }
