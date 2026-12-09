@@ -2056,7 +2056,7 @@ function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMa
               className={`h-9 ps-3 pe-2 pt-px flex items-center gap-1 rounded-full text-[12.5px] whitespace-nowrap transition-colors ${off ? "cursor-default" : "hover:border-[#0073ea]"}`}
               style={{
                 border: `1px solid ${open || set ? onCol : line}`,
-                backgroundColor: set ? onBg : "transparent",
+                backgroundColor: "transparent", // picked: blue frame and text, no fill (Hanna, 2026-12-09)
                 opacity: off ? 0.5 : 1,
               }}
             >
