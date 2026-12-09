@@ -2016,7 +2016,7 @@ function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMa
   const chip = (v: string, on: boolean, pick: () => void) => (
     <button
       key={v} onClick={pick}
-      className="h-7 px-3 rounded-full text-[12.5px] transition-colors hover:border-[#0073ea]"
+      className="h-7 px-3 pt-px flex items-center rounded-full text-[12.5px] transition-colors hover:border-[#0073ea]"
       style={{ border: `1px solid ${on ? onCol : line}`, backgroundColor: on ? onBg : "transparent", color: on ? onCol : textCol }}
     >
       {v}
@@ -2032,7 +2032,7 @@ function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMa
         if (gv === "a") return chip(GENERAL, on, () => set(GENERAL));
         if (gv === "b")
           return (
-            <button onClick={() => set(GENERAL)} className="h-7 px-3 flex-none rounded-full text-[12.5px]"
+            <button onClick={() => set(GENERAL)} className="h-7 px-3 pt-px flex-none flex items-center rounded-full text-[12.5px]"
               style={{ border: `1px dashed ${on ? onCol : line}`, color: on ? onCol : subCol, backgroundColor: on ? onBg : "transparent" }}>
               {GENERAL}
             </button>
@@ -2040,7 +2040,7 @@ function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMa
         // c: a framed chip in light grey text; picked, it turns blue like any choice (Hanna, 2026-12-08)
         if (gv === "c")
           return (
-            <button onClick={() => set(GENERAL)} className="h-7 px-3 flex-none rounded-full text-[12.5px]"
+            <button onClick={() => set(GENERAL)} className="h-7 px-3 pt-px flex-none flex items-center rounded-full text-[12.5px]"
               style={{ border: `1px solid ${on ? onCol : line}`, color: on ? onCol : subCol, backgroundColor: on ? onBg : "transparent" }}>
               {GENERAL}
             </button>
@@ -2093,7 +2093,7 @@ function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMa
         {/* A timeline of radio buttons, the כללי chip level with them. Each name starts where its button
             starts, and the line stops short of the buttons (Hanna, 2026-12-09). */}
         {row(stage, setStage,
-        <div className="flex pt-[6px]">
+        <div className="flex pt-[6px] ps-3">
           {stages.map((v, i, all) => {
             const on = v === stage;
             const last = i === all.length - 1;
