@@ -2047,7 +2047,6 @@ function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMa
     <div ref={boxRef} className="flex items-center gap-2 flex-wrap">
       {fields.map(({ k, t, v, off }) => {
         const open = openKey === k;
-        const set = v !== GENERAL;
         return (
           <div key={k}>
             <button
@@ -2055,13 +2054,13 @@ function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMa
               title={off ? "יש לבחור קודם תחום" : undefined}
               className={`h-9 ps-3 pe-2 pt-px flex items-center gap-1 rounded-full text-[12.5px] whitespace-nowrap transition-colors ${off ? "cursor-default" : "hover:border-[#0073ea]"}`}
               style={{
-                border: `1px solid ${open || set ? onCol : line}`,
-                backgroundColor: "transparent", // picked: blue frame and text, no fill (Hanna, 2026-12-09)
+                border: `1px solid ${open ? onCol : line}`, // blue only while open; a picked value reads like any other (Hanna, 2026-12-09)
+                backgroundColor: "transparent",
                 opacity: off ? 0.5 : 1,
               }}
             >
               <span style={{ color: subCol }}>{t}:</span>
-              <span style={{ color: set ? onCol : textCol }}>{v}</span>
+              <span style={{ color: textCol }}>{v}</span>
               <ChevronDown size={14} style={{ color: subCol, transform: open ? "rotate(180deg)" : undefined }} className="transition-transform" />
             </button>
           </div>
