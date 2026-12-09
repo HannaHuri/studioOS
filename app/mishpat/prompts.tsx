@@ -2091,54 +2091,26 @@ function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMa
       <div>
         {label("שלב בתיק")}
         {row(stage, setStage,
-          // mock: ?sv=a a process bar of arrow-shaped steps, ?sv=b square buttons with an arrow between
-          (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("sv") === "b") ? (
-          <div className="flex items-center flex-wrap gap-y-2">
+          // a timeline of radio buttons: one stage only, each name centred under its button (Hanna, 2026-12-09)
+          <div className="relative max-w-[520px] flex justify-between pt-[6px]">
+            <div className="absolute top-[13px] inset-x-[28px] h-px" style={{ backgroundColor: line }} />
             {stages.map((v, i) => {
               const on = i === at;
               return (
-                <Fragment key={v}>
-                  {i > 0 && <ChevronLeft size={14} className="flex-none mx-1" style={{ color: isDark ? dk.textMuted : "#b9bdcc" }} />}
-                  <button
-                    onClick={() => setStage(v)}
-                    className="h-7 px-3 flex items-center rounded-[4px] text-[12.5px] whitespace-nowrap transition-colors hover:bg-[#f4f6f9]"
-                    style={{ border: `1px solid ${on ? onCol : line}`, backgroundColor: on ? onBg : undefined, color: on ? onCol : textCol }}
+                <button key={v} onClick={() => setStage(v)} className="relative flex flex-col items-center gap-1.5 w-[56px] group">
+                  <span
+                    className="size-4 rounded-full flex items-center justify-center transition-colors"
+                    style={{ border: `1px solid ${on ? onCol : isDark ? dk.textMuted : "#b9bdcc"}`, backgroundColor: isDark ? dk.surface : "white" }}
                   >
-                    {v}
-                  </button>
-                </Fragment>
-              );
-            })}
-          </div>
-          ) : (
-          <div className="flex items-center flex-wrap gap-y-2">
-            {stages.map((v, i) => {
-              const on = i === at;
-              const first = i === 0;
-              const last = i === stages.length - 1;
-              // RTL: the point faces left (the next stage); every step but the first has a notch on its right
-              const clip = `polygon(${last ? "0 0" : "10px 0"}, 100% 0, ${first ? "100% 50%" : "calc(100% - 10px) 50%"}, 100% 100%, ${last ? "0 100%" : "10px 100%"}, ${last ? "0 50%" : "0 50%"})`;
-              return (
-                <button
-                  key={v}
-                  onClick={() => setStage(v)}
-                  className="h-7 flex items-center text-[12.5px] whitespace-nowrap transition-colors"
-                  style={{
-                    clipPath: clip,
-                    marginInlineStart: first ? 0 : -6,
-                    paddingInlineStart: first ? 12 : 20,
-                    paddingInlineEnd: last ? 12 : 18,
-                    backgroundColor: on ? onCol : isDark ? dk.input : "#eef0f6",
-                    color: on ? "white" : textCol,
-                    borderRadius: first ? "0 4px 4px 0" : last ? "4px 0 0 4px" : 0,
-                  }}
-                >
-                  {v}
+                    {on ? <span className="size-2 rounded-full" style={{ backgroundColor: onCol }} />
+                      : <span className="size-2 rounded-full opacity-0 group-hover:opacity-40" style={{ backgroundColor: onCol }} />}
+                  </span>
+                  <span className="text-[12px] whitespace-nowrap" style={{ color: on ? onCol : textCol, fontWeight: on ? 500 : 400 }}>{v}</span>
                 </button>
               );
             })}
           </div>
-          ))}
+          )}
       </div>
     </div>
   );
