@@ -1759,8 +1759,11 @@ export function PromptEditor({
     );
   }
 
+  // Hung from the top, not centred: when the classification opens the window grows downward only,
+  // so the title and fields above stay where they were (Hanna, 2026-12-09). Past 88vh the form
+  // scrolls inside and the buttons stay put.
   return (
-    <div className="fixed inset-0 z-[65] flex items-center justify-center" style={{ backgroundColor: "rgba(0,0,0,0.35)" }} onClick={onClose}>
+    <div className="fixed inset-0 z-[65] flex items-start justify-center pt-[6vh]" style={{ backgroundColor: "rgba(0,0,0,0.35)" }} onClick={onClose}>
       <div
         dir="rtl" onClick={(e) => e.stopPropagation()}
         className="flex flex-col rounded-lg overflow-hidden shadow-2xl"
@@ -1826,7 +1829,7 @@ export function PromptShare({
   };
 
   return (
-    <div className="fixed inset-0 z-[65] flex items-center justify-center" style={{ backgroundColor: "rgba(0,0,0,0.35)" }} onClick={onClose}>
+    <div className="fixed inset-0 z-[65] flex items-start justify-center pt-[6vh]" style={{ backgroundColor: "rgba(0,0,0,0.35)" }} onClick={onClose}>
       <div
         dir="rtl" onClick={(e) => e.stopPropagation()}
         className="flex flex-col rounded-lg overflow-hidden shadow-2xl"
