@@ -23,7 +23,6 @@ import {
   Bookmark, Check, ChevronDown, Eye, Pin, PinOff, Info, MoreHorizontal, Pencil, Plus, Save, Search,
   Star, Trash2, User, Users, X, Copy, BadgeCheck, LibraryBig, Maximize2, Minimize2, WandSparkles, MessageCircle, TriangleAlert,
   createLucideIcon,
-  ChevronLeft,
 } from "lucide-react";
 import { c, dk, RED, FONT } from "./theme";
 import { UseExampleIcon } from "./icons";
@@ -1662,15 +1661,13 @@ export function PromptEditor({
 
           {/* saving a question from the chat no longer has to mean a favorite (2026-11-08) */}
           {(
-            <button onClick={() => setFavNew((v) => !v)} className="flex items-center gap-2 mt-4 text-[13px]" style={{ color: textCol }}>
+            <button onClick={() => setFavNew((v) => !v)} className="flex items-center gap-2 mt-8 text-[13px]" style={{ color: textCol }}>
               <span
                 className="size-[16px] flex-none flex items-center justify-center rounded-[3px]"
                 style={{ border: `1px solid ${favNew ? c.primary : isDark ? dk.border : c.border}`, backgroundColor: favNew ? c.primary : "transparent" }}
               >
                 {favNew && <Check size={12} style={{ color: "white" }} />}
               </span>
-              {/* the table's favorites mark, so it reads as the same thing (Hanna, 2026-12-07) */}
-              <Bookmark size={13} style={{ color: c.iconGray }} />
               שמירה כפרומפט מועדף
             </button>
           )}
@@ -1681,8 +1678,6 @@ export function PromptEditor({
             >
               {share && <Check size={12} style={{ color: "white" }} />}
             </span>
-            {/* the share icon, so both rows line up icon + text (Hanna, 2026-12-07) */}
-            <FolderUsers size={13} style={{ color: c.iconGray }} />
             שיתוף עם כל המשתמשים
           </button>
 
@@ -1872,21 +1867,11 @@ export function PromptShare({
           />
 
           <div className="text-[13px] mt-4 mb-2" style={{ color: subCol }}>סיווג הפרומפט — כך אחרים ימצאו אותו</div>
-          {/* Four boxes that can all read "כללי" need their names above them, not in a tooltip. */}
-          <div className="flex items-start gap-2 flex-wrap">
-            {([
-              { t: "ערכאה", v: court, o: COURTS, set: setCourt, w: 130 },
-              { t: "תחום", v: caseType, o: CASE_TYPES, set: pickCaseType, w: 140 },
-              { t: "תת תחום", v: matter, o: mattersOf(caseType), set: setMatter, w: 150 },
-              { t: "שלב בתיק", v: stage, o: STAGES, set: setStage, w: 140 },
-            ] as const).map(({ t, v, o, set, w }) => (
-              <div key={t}>
-                <div className="text-[12px] mb-1" style={{ color: subCol }}>{t}</div>
-                <Dropdown label={t} value={v} options={[...o]} onChange={set} isDark={isDark} width={w} noAny
-                  disabledHint={t === "תת תחום" && caseType === GENERAL ? "יש לבחור קודם תחום" : undefined} />
-              </div>
-            ))}
-          </div>
+          {/* the same picker as the prompt editor, so classifying looks the same everywhere */}
+          <ClassifyPicker
+            court={court} setCourt={setCourt} caseType={caseType} pickCaseType={pickCaseType}
+            matter={matter} setMatter={setMatter} stage={stage} setStage={setStage} isDark={isDark}
+          />
 
           <div className="text-[13px] mt-4 mb-2" style={{ color: subCol }}>מי מופיע כמחבר</div>
           <div className="flex items-center gap-2">
@@ -2000,9 +1985,9 @@ export function QuestionActions({ isDark, onSave, onShare }: { isDark: boolean; 
   );
 }
 
-// ── Classification as things to tap (mock, 2026-12-08: Hanna wanted it more inviting) ──
+// ── Classification as things to tap (2026-12-09: Hanna wanted it more inviting) ──
 // Every option is on screen, so choosing is one tap and the choice is visible at a glance:
-// court as a segmented row, תחום as chips (its sub-topics open under it), stage as a timeline.
+// court as a segmented row, תחום as chips (its sub-topics open under it), stage as a timeline of radios.
 function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMatter, stage, setStage, isDark }: {
   court: string; setCourt: (v: string) => void; caseType: string; pickCaseType: (v: string) => void;
   matter: string; setMatter: (v: string) => void; stage: string; setStage: (v: string) => void; isDark: boolean;
@@ -2025,41 +2010,16 @@ function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMa
   // כללי looks the same in every row: its own chip, a thin divider, then that row's options
   const row = (v: string, set: (v: string) => void, rest: React.ReactNode) => (
     <div className="flex items-start gap-3">
-      {(() => {
-        // mock: ?gv=a..d compares ways to show כללי (Hanna, 2026-12-08)
-        const gv = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("gv") ?? "c" : "c";
-        const on = v === GENERAL;
-        if (gv === "a") return chip(GENERAL, on, () => set(GENERAL));
-        if (gv === "b")
-          return (
-            <button onClick={() => set(GENERAL)} className="h-7 px-3 pt-px flex-none flex items-center rounded-full text-[12.5px]"
-              style={{ border: `1px dashed ${on ? onCol : line}`, color: on ? onCol : subCol, backgroundColor: on ? onBg : "transparent" }}>
-              {GENERAL}
-            </button>
-          );
-        // c: a framed chip in light grey text; picked, it turns blue like any choice (Hanna, 2026-12-08)
-        if (gv === "c")
-          return (
-            <button onClick={() => set(GENERAL)} className="h-7 px-3 pt-px flex-none flex items-center rounded-full text-[12.5px]"
-              style={{ border: `1px solid ${on ? onCol : line}`, color: on ? onCol : subCol, backgroundColor: on ? onBg : "transparent" }}>
-              {GENERAL}
-            </button>
-          );
-        return (
-          <button onClick={() => set(GENERAL)} className="h-7 flex-none flex items-center gap-1.5 text-[12.5px]" style={{ color: on ? onCol : subCol }}>
-            <span className="size-[14px] rounded-full flex items-center justify-center" style={{ border: `1px solid ${on ? onCol : line}` }}>
-              {on && <span className="size-[8px] rounded-full" style={{ backgroundColor: onCol }} />}
-            </span>
-            {GENERAL}
-          </button>
-        );
-      })()}
+      {/* a framed chip in grey text; picked, it turns blue like any choice (Hanna, 2026-12-08) */}
+      <button onClick={() => set(GENERAL)} className="h-7 px-3 pt-px flex-none flex items-center rounded-full text-[12.5px]"
+        style={{ border: `1px solid ${v === GENERAL ? onCol : line}`, color: v === GENERAL ? onCol : subCol, backgroundColor: v === GENERAL ? onBg : "transparent" }}>
+        {GENERAL}
+      </button>
       <div className="flex-1 min-w-0">{rest}</div>
     </div>
   );
   const matters = mattersOf(caseType).filter((x) => x !== GENERAL);
   const stages = STAGES.filter((x) => x !== GENERAL);
-  const at = stages.indexOf(stage);
   return (
     <div className="flex flex-col gap-4">
       <div>
