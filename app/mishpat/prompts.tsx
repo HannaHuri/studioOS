@@ -1662,11 +1662,10 @@ export function PromptEditor({
           {/* saving a question from the chat no longer has to mean a favorite (2026-11-08) */}
           {(
             <button onClick={() => setFavNew((v) => !v)} className="flex items-center gap-2 mt-8 text-[13px]" style={{ color: textCol }}>
-              <span
-                className="size-[16px] flex-none flex items-center justify-center rounded-[3px]"
-                style={{ border: `1px solid ${favNew ? c.primary : isDark ? dk.border : c.border}`, backgroundColor: favNew ? c.primary : "transparent" }}
-              >
-                {favNew && <Check size={12} style={{ color: "white" }} />}
+              {/* the table's own bookmark instead of a checkbox: filled grey = saved (Hanna, 2026-12-09) */}
+              <span className="size-[16px] flex-none flex items-center justify-center">
+                <Bookmark size={15} fill={favNew ? (isDark ? dk.textMuted : "#b8c2d1") : "none"}
+                  style={{ color: favNew ? (isDark ? dk.textMuted : "#b8c2d1") : subtle(isDark) }} />
               </span>
               שמירה כפרומפט מועדף
             </button>
