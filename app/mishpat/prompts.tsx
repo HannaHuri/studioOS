@@ -17,7 +17,7 @@
    ────────────────────────────────────────────────────────────────────────── */
 
 import { useReveal } from "./reveal";
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   Bookmark, Check, ChevronDown, Eye, Pin, PinOff, Info, MoreHorizontal, Pencil, Plus, Save, Search,
@@ -2021,15 +2021,10 @@ function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMa
   }, [openKey]);
   const matters = mattersOf(caseType).filter((x) => x !== GENERAL);
   const stages = STAGES.filter((x) => x !== GENERAL);
-  // inside a popover: כללי first, then that field's options; picking closes the popover
-  const options = (v: string, pick: (v: string) => void, rest: React.ReactNode) => (
-    <div className="flex items-start gap-3">
-      <button onClick={() => pick(GENERAL)} className="h-7 px-3 pt-px flex-none flex items-center rounded-full text-[12.5px]"
-        style={{ border: `1px solid ${v === GENERAL ? onCol : line}`, color: v === GENERAL ? onCol : subCol, backgroundColor: v === GENERAL ? onBg : "transparent" }}>
-        {GENERAL}
-      </button>
-      <div className="min-w-0">{rest}</div>
-    </div>
+  // Every field's choices are the same round chips, כללי first and wrapping with the rest
+  // (Hanna, 2026-12-09: one kind of chip everywhere, no segmented row or timeline).
+  const panel = (v: string, list: string[], pick: (v: string) => void) => (
+    <div className="flex flex-wrap gap-2">{[GENERAL, ...list].map((x) => chip(x, v === x, () => pick(x)))}</div>
   );
   const pickCourt = (v: string) => { setCourt(v); setOpenKey(null); };
   // a sub-topic only exists under its תחום, so picking one goes straight on to its sub-topics
@@ -2037,38 +2032,10 @@ function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMa
   const pickMatter = (v: string) => { setMatter(v); setOpenKey(null); };
   const pickStage = (v: string) => { setStage(v); setOpenKey(null); };
   const panels: Record<string, React.ReactNode> = {
-    court: options(court, pickCourt,
-      <div className="inline-flex rounded-[4px] overflow-hidden" style={{ border: `1px solid ${line}` }}>
-        {COURTS.filter((x) => x !== GENERAL).map((v, i) => (
-          <button key={v} onClick={() => pickCourt(v)} className="h-7 px-4 text-[12.5px] whitespace-nowrap transition-colors"
-            style={{ backgroundColor: court === v ? onBg : "transparent", color: court === v ? onCol : textCol, borderInlineStart: i ? `1px solid ${line}` : "none" }}>
-            {v}
-          </button>
-        ))}
-      </div>),
-    case: options(caseType, pickCase,
-      <div className="flex flex-wrap gap-2">{CASE_TYPES.filter((x) => x !== GENERAL).map((v) => chip(v, caseType === v, () => pickCase(v)))}</div>),
-    matter: options(matter, pickMatter,
-      <div className="flex flex-wrap gap-2">{matters.map((v) => chip(v, matter === v, () => pickMatter(v)))}</div>),
-    // a timeline of radio buttons; each name starts where its button starts, and the line stops
-    // short of the buttons (Hanna, 2026-12-09)
-    stage: options(stage, pickStage,
-      <div className="flex pt-[6px]">
-        {stages.map((v, i, all) => {
-          const on = v === stage;
-          const last = i === all.length - 1;
-          return (
-            <button key={v} onClick={() => pickStage(v)} className="relative w-[80px] flex flex-col items-start gap-1.5 group">
-              <span className="size-4 rounded-full flex items-center justify-center"
-                style={{ border: `1px solid ${on ? onCol : isDark ? dk.textMuted : "#b9bdcc"}` }}>
-                <span className={`size-2 rounded-full ${on ? "" : "opacity-0 group-hover:opacity-40"}`} style={{ backgroundColor: onCol }} />
-              </span>
-              <span className="text-[12px] whitespace-nowrap" style={{ color: on ? onCol : textCol, fontWeight: on ? 500 : 400 }}>{v}</span>
-              {!last && <span className="absolute top-[7.5px] h-px" style={{ insetInlineStart: 24, insetInlineEnd: 8, backgroundColor: line }} />}
-            </button>
-          );
-        })}
-      </div>),
+    court: panel(court, COURTS.filter((x) => x !== GENERAL), pickCourt),
+    case: panel(caseType, CASE_TYPES.filter((x) => x !== GENERAL), pickCase),
+    matter: panel(matter, matters, pickMatter),
+    stage: panel(stage, stages, pickStage),
   };
   const fields = [
     { k: "court", t: "ערכאה", v: court },
@@ -2086,7 +2053,7 @@ function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMa
             <button
               onClick={() => !off && setOpenKey(open ? null : k)}
               title={off ? "יש לבחור קודם תחום" : undefined}
-              className={`h-8 ps-4 pe-3 pt-px flex items-center gap-1 rounded-full text-[12.5px] whitespace-nowrap transition-colors ${off ? "cursor-default" : "hover:border-[#0073ea]"}`}
+              className={`h-9 ps-3 pe-2 pt-px flex items-center gap-1 rounded-full text-[12.5px] whitespace-nowrap transition-colors ${off ? "cursor-default" : "hover:border-[#0073ea]"}`}
               style={{
                 border: `1px solid ${open || set ? onCol : line}`,
                 backgroundColor: set ? onBg : "transparent",
