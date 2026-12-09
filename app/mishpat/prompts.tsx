@@ -1651,7 +1651,7 @@ export function PromptEditor({
           )}
 
           {/* Optional, and "כללי" means it fits every case — which is why it's the default. */}
-          <div className="text-[12.5px] mt-3 mb-1.5" style={{ color: subCol }}>
+          <div className="text-[12.5px] mt-6 mb-3" style={{ color: subCol }}>
             סיווג — קובע באילו תיקים הפרומפט יוצג לך בפאנל, ולפי מה אחרים ימצאו אותו אם ישותף
           </div>
           <ClassifyPicker
@@ -2006,7 +2006,7 @@ function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMa
     </button>
   );
   // Four property chips in one line ("ערכאה: כללי ▾"), like Linear or the filters in Google and
-  // Airbnb: each opens a small popover with that field's choices, and picking closes it. Most
+  // Airbnb: each opens its choices in an area under the line, and picking closes it. Most
   // prompts stay כללי, and thirty options on screen made a new prompt look like a form to fill in
   // (Hanna, 2026-12-09).
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -2077,7 +2077,7 @@ function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMa
     { k: "stage", t: "שלב בתיק", v: stage },
   ];
   return (
-    <div ref={boxRef} className="relative flex items-center gap-2 flex-wrap">
+    <div ref={boxRef} className="flex items-center gap-2 flex-wrap">
       {fields.map(({ k, t, v, off }) => {
         const open = openKey === k;
         const set = v !== GENERAL;
@@ -2086,7 +2086,7 @@ function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMa
             <button
               onClick={() => !off && setOpenKey(open ? null : k)}
               title={off ? "יש לבחור קודם תחום" : undefined}
-              className={`h-7 ps-3 pe-2 pt-px flex items-center gap-1 rounded-full text-[12.5px] whitespace-nowrap transition-colors ${off ? "cursor-default" : "hover:border-[#0073ea]"}`}
+              className={`h-8 ps-4 pe-3 pt-px flex items-center gap-1 rounded-full text-[12.5px] whitespace-nowrap transition-colors ${off ? "cursor-default" : "hover:border-[#0073ea]"}`}
               style={{
                 border: `1px solid ${open || set ? onCol : line}`,
                 backgroundColor: set ? onBg : "transparent",
@@ -2100,13 +2100,10 @@ function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMa
           </div>
         );
       })}
-      {/* anchored to the line's start, not the chip: the last chips sit far to the left, and a
-          popover opened from them would run out of the pane */}
+      {/* opens in the page, not floating: one full-width light-grey area under the chips, the same
+          for every field (Hanna, 2026-12-09: popovers of different sizes looked odd) */}
       {openKey && (
-        <div
-          className="absolute top-full mt-2 z-30 p-3 rounded-[6px] w-max"
-          style={{ insetInlineStart: 0, maxWidth: "min(560px, 100%)", backgroundColor: isDark ? dk.surface : "white", border: `1px solid ${line}`, boxShadow: "0 8px 24px rgba(0,0,0,0.12)" }}
-        >
+        <div className="basis-full mt-1 p-3 rounded-[4px]" style={{ backgroundColor: isDark ? dk.input : "#f4f6f9" }}>
           {panels[openKey]}
         </div>
       )}
