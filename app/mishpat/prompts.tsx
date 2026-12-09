@@ -1421,7 +1421,8 @@ export function PromptEditor({
   // fields, and asks whose name it goes out under.
   const [share, setShare] = useState(false);
   // a new prompt can go into the favorites as it's made; it starts ticked, since it was written to be used
-  const [favNew, setFavNew] = useState(true);
+  // a new prompt starts as a favorite; an edited one starts as it is (dev, 2026-12-07: offer it in editing too)
+  const [favNew, setFavNew] = useState(() => (mode === "new" || mode === "fromMessage" ? true : !!initial?.fav));
   const [anon, setAnon] = useState(false);
   // optional notes for whoever uses the prompt once it's shared; they never go into the chat
   const [userNotes, setUserNotes] = useState(initial?.userNotes ?? "");
@@ -1499,7 +1500,7 @@ export function PromptEditor({
       source: "mine",
       // Saving a question that was sent came from pressing a star, so it lands starred; a new
       // prompt follows its own "שמירה במועדפים" tick; forking someone else's does not star it.
-      fav: keep ? keep.fav : (mode === "new" || mode === "fromMessage") && favNew,
+      fav: favNew,
     }, share ? { anon } : undefined);
   };
 
@@ -1650,37 +1651,26 @@ export function PromptEditor({
           )}
 
           {/* Optional, and "כללי" means it fits every case — which is why it's the default. */}
-          <div className="text-[12.5px] mt-3 mb-1.5" style={{ color: subCol }}>
+          <div className="text-[12.5px] mt-6 mb-3" style={{ color: subCol }}>
             סיווג — קובע באילו תיקים הפרומפט יוצג לך בפאנל, ולפי מה אחרים ימצאו אותו אם ישותף
           </div>
-          <div className="flex items-start gap-2 flex-wrap">
-            {([
-              { t: "ערכאה", v: court, o: COURTS, set: setCourt, w: 130 },
-              { t: "תחום", v: caseType, o: CASE_TYPES, set: pickCaseType, w: 140 },
-              { t: "תת תחום", v: matter, o: mattersOf(caseType), set: setMatter, w: 150 },
-              { t: "שלב בתיק", v: stage, o: STAGES, set: setStage, w: 140 },
-            ] as const).map(({ t, v, o, set, w }) => (
-              <div key={t}>
-                <div className="text-[12px] mb-1" style={{ color: subCol }}>{t}</div>
-                <Dropdown label={t} value={v} options={[...o]} onChange={set} isDark={isDark} width={w} noAny
-                  disabledHint={t === "תת תחום" && caseType === GENERAL ? "יש לבחור קודם תחום" : undefined} />
-              </div>
-            ))}
-          </div>
+          <ClassifyPicker
+            court={court} setCourt={setCourt} caseType={caseType} pickCaseType={pickCaseType}
+            matter={matter} setMatter={setMatter} stage={stage} setStage={setStage} isDark={isDark}
+          />
 
           {/* saving a question from the chat no longer has to mean a favorite (2026-11-08) */}
-          {(mode === "new" || mode === "fromMessage") && (
-            <button onClick={() => setFavNew((v) => !v)} className="flex items-center gap-2 mt-4 text-[13px]" style={{ color: textCol }}>
-              <span
-                className="size-[16px] flex-none flex items-center justify-center rounded-[3px]"
-                style={{ border: `1px solid ${favNew ? c.primary : isDark ? dk.border : c.border}`, backgroundColor: favNew ? c.primary : "transparent" }}
-              >
-                {favNew && <Check size={12} style={{ color: "white" }} />}
+          {(
+            <button onClick={() => setFavNew((v) => !v)} className="flex items-center gap-2 mt-8 text-[13px]" style={{ color: textCol }}>
+              {/* the table's own bookmark instead of a checkbox: filled grey = saved (Hanna, 2026-12-09) */}
+              <span className="size-[16px] flex-none flex items-center justify-center">
+                <Bookmark size={15} fill={favNew ? (isDark ? dk.textMuted : "#b8c2d1") : "none"}
+                  style={{ color: favNew ? (isDark ? dk.textMuted : "#b8c2d1") : subtle(isDark) }} />
               </span>
-              שמירה כפרומפט מועדף
+              פרומפט מועדף
             </button>
           )}
-          <button onClick={toggleShare} className={`flex items-center gap-2 ${mode === "new" ? "mt-3" : "mt-4"} text-[13px]`} style={{ color: textCol }}>
+          <button onClick={toggleShare} className={`flex items-center gap-2 mt-3 text-[13px]`} style={{ color: textCol }}>
             <span
               className="size-[16px] flex-none flex items-center justify-center rounded-[3px]"
               style={{ border: `1px solid ${share ? c.primary : isDark ? dk.border : c.border}`, backgroundColor: share ? c.primary : "transparent" }}
@@ -1876,21 +1866,11 @@ export function PromptShare({
           />
 
           <div className="text-[13px] mt-4 mb-2" style={{ color: subCol }}>סיווג הפרומפט — כך אחרים ימצאו אותו</div>
-          {/* Four boxes that can all read "כללי" need their names above them, not in a tooltip. */}
-          <div className="flex items-start gap-2 flex-wrap">
-            {([
-              { t: "ערכאה", v: court, o: COURTS, set: setCourt, w: 130 },
-              { t: "תחום", v: caseType, o: CASE_TYPES, set: pickCaseType, w: 140 },
-              { t: "תת תחום", v: matter, o: mattersOf(caseType), set: setMatter, w: 150 },
-              { t: "שלב בתיק", v: stage, o: STAGES, set: setStage, w: 140 },
-            ] as const).map(({ t, v, o, set, w }) => (
-              <div key={t}>
-                <div className="text-[12px] mb-1" style={{ color: subCol }}>{t}</div>
-                <Dropdown label={t} value={v} options={[...o]} onChange={set} isDark={isDark} width={w} noAny
-                  disabledHint={t === "תת תחום" && caseType === GENERAL ? "יש לבחור קודם תחום" : undefined} />
-              </div>
-            ))}
-          </div>
+          {/* the same picker as the prompt editor, so classifying looks the same everywhere */}
+          <ClassifyPicker
+            court={court} setCourt={setCourt} caseType={caseType} pickCaseType={pickCaseType}
+            matter={matter} setMatter={setMatter} stage={stage} setStage={setStage} isDark={isDark}
+          />
 
           <div className="text-[13px] mt-4 mb-2" style={{ color: subCol }}>מי מופיע כמחבר</div>
           <div className="flex items-center gap-2">
@@ -1999,6 +1979,99 @@ export function QuestionActions({ isDark, onSave, onShare }: { isDark: boolean; 
         <button className={btn} style={{ color: col }} onClick={onShare} title="שיתוף הפרומפט במאגר">
           <FolderUsers size={15} />
         </button>
+      )}
+    </div>
+  );
+}
+
+// ── Classification as things to tap (2026-12-09: Hanna wanted it more inviting) ──
+// Every option is on screen, so choosing is one tap and the choice is visible at a glance:
+// court as a segmented row, תחום as chips (its sub-topics open under it), stage as a timeline of radios.
+function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMatter, stage, setStage, isDark }: {
+  court: string; setCourt: (v: string) => void; caseType: string; pickCaseType: (v: string) => void;
+  matter: string; setMatter: (v: string) => void; stage: string; setStage: (v: string) => void; isDark: boolean;
+}) {
+  const subCol = isDark ? dk.textMuted : c.textLight;
+  const textCol = isDark ? dk.text : c.text;
+  const line = isDark ? dk.border : c.inputBorder;
+  const onBg = isDark ? "#243354" : "#f0f5ff";
+  const onCol = isDark ? dk.blue : c.primary;
+  const chip = (v: string, on: boolean, pick: () => void) => (
+    <button
+      key={v} onClick={pick}
+      className="h-7 px-3 pt-px flex items-center rounded-full text-[12.5px] transition-colors hover:border-[#0073ea]"
+      style={{ border: `1px solid ${on ? onCol : line}`, backgroundColor: on ? onBg : "transparent", color: on ? onCol : textCol }}
+    >
+      {v}
+    </button>
+  );
+  // Four property chips in one line ("ערכאה: כללי ▾"), like Linear or the filters in Google and
+  // Airbnb: each opens its choices in an area under the line, and picking closes it. Most
+  // prompts stay כללי, and thirty options on screen made a new prompt look like a form to fill in
+  // (Hanna, 2026-12-09).
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!openKey) return;
+    const down = (e: MouseEvent) => { if (!boxRef.current?.contains(e.target as Node)) setOpenKey(null); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpenKey(null); };
+    document.addEventListener("mousedown", down);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", down); document.removeEventListener("keydown", esc); };
+  }, [openKey]);
+  const matters = mattersOf(caseType).filter((x) => x !== GENERAL);
+  const stages = STAGES.filter((x) => x !== GENERAL);
+  // Every field's choices are the same round chips, כללי first and wrapping with the rest
+  // (Hanna, 2026-12-09: one kind of chip everywhere, no segmented row or timeline).
+  const panel = (v: string, list: string[], pick: (v: string) => void) => (
+    <div className="flex flex-wrap gap-2">{[GENERAL, ...list].map((x) => chip(x, v === x, () => pick(x)))}</div>
+  );
+  const pickCourt = (v: string) => { setCourt(v); setOpenKey(null); };
+  // a sub-topic only exists under its תחום, so picking one goes straight on to its sub-topics
+  const pickCase = (v: string) => { pickCaseType(v); setOpenKey(v !== GENERAL && (MATTERS_BY[v]?.length ?? 0) > 0 ? "matter" : null); };
+  const pickMatter = (v: string) => { setMatter(v); setOpenKey(null); };
+  const pickStage = (v: string) => { setStage(v); setOpenKey(null); };
+  const panels: Record<string, React.ReactNode> = {
+    court: panel(court, COURTS.filter((x) => x !== GENERAL), pickCourt),
+    case: panel(caseType, CASE_TYPES.filter((x) => x !== GENERAL), pickCase),
+    matter: panel(matter, matters, pickMatter),
+    stage: panel(stage, stages, pickStage),
+  };
+  const fields = [
+    { k: "court", t: "ערכאה", v: court },
+    { k: "case", t: "תחום", v: caseType },
+    { k: "matter", t: "תת תחום", v: matter, off: caseType === GENERAL || matters.length === 0 },
+    { k: "stage", t: "שלב בתיק", v: stage },
+  ];
+  return (
+    <div ref={boxRef} className="flex items-center gap-2 flex-wrap">
+      {fields.map(({ k, t, v, off }) => {
+        const open = openKey === k;
+        return (
+          <div key={k}>
+            <button
+              onClick={() => !off && setOpenKey(open ? null : k)}
+              title={off ? "יש לבחור קודם תחום" : undefined}
+              className={`h-9 ps-3 pe-2 pt-px flex items-center gap-1 rounded-full text-[12.5px] whitespace-nowrap transition-colors ${off ? "cursor-default" : "hover:border-[#0073ea]"}`}
+              style={{
+                border: `1px solid ${open ? onCol : line}`, // blue only while open; a picked value reads like any other (Hanna, 2026-12-09)
+                backgroundColor: "transparent",
+                opacity: off ? 0.5 : 1,
+              }}
+            >
+              <span style={{ color: subCol }}>{t}:</span>
+              <span style={{ color: textCol }}>{v}</span>
+              <ChevronDown size={14} style={{ color: subCol, transform: open ? "rotate(180deg)" : undefined }} className="transition-transform" />
+            </button>
+          </div>
+        );
+      })}
+      {/* opens in the page, not floating: one full-width light-grey area under the chips, the same
+          for every field (Hanna, 2026-12-09: popovers of different sizes looked odd) */}
+      {openKey && (
+        <div className="basis-full mt-1 p-3 rounded-[4px]" style={{ backgroundColor: isDark ? dk.input : "#f4f6f9" }}>
+          {panels[openKey]}
+        </div>
       )}
     </div>
   );

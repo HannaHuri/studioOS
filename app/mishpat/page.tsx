@@ -3402,7 +3402,7 @@ export default function MishpatPage() {
   const savePanePrompt = (pr: Prompt, share?: { anon: boolean }) => {
     // the editor holds a snapshot; a bookmark or a rating given while it was open still stands
     const cur = prompts.find((x) => x.id === pr.id);
-    if (cur) pr = { ...pr, fav: cur.fav, uses: cur.uses, ratingSum: cur.ratingSum, ratingCount: cur.ratingCount, myRating: cur.myRating };
+    if (cur) pr = { ...pr, uses: cur.uses, ratingSum: cur.ratingSum, ratingCount: cur.ratingCount, myRating: cur.myRating };
     savePrompt(pr, share);
     setPromptPane({ initial: pr, mode: "edit" });
   };
