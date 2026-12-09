@@ -1667,7 +1667,7 @@ export function PromptEditor({
                 <Bookmark size={15} fill={favNew ? (isDark ? dk.textMuted : "#b8c2d1") : "none"}
                   style={{ color: favNew ? (isDark ? dk.textMuted : "#b8c2d1") : subtle(isDark) }} />
               </span>
-              שמירה כפרומפט מועדף
+              פרומפט מועדף
             </button>
           )}
           <button onClick={toggleShare} className={`flex items-center gap-2 mt-3 text-[13px]`} style={{ color: textCol }}>
@@ -2019,8 +2019,25 @@ function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMa
   );
   const matters = mattersOf(caseType).filter((x) => x !== GENERAL);
   const stages = STAGES.filter((x) => x !== GENERAL);
+  // Closed by default: most prompts stay כללי, and thirty options on screen made a new prompt look
+  // like a form to fill in. One line says what's set; "שינוי" opens the choices (Hanna, 2026-12-09).
+  const [open, setOpen] = useState(false);
+  const summary = (
+    <div className="flex items-center gap-x-3 gap-y-1 flex-wrap text-[12.5px]">
+      {([["ערכאה", court], ["תחום", caseType], ["תת תחום", matter], ["שלב בתיק", stage]] as const).map(([t, v], i) => (
+        <span key={t} className="flex items-center gap-1">
+          {i > 0 && <span className="me-2" style={{ color: line }}>·</span>}
+          <span style={{ color: subCol }}>{t}</span>
+          <span style={{ color: textCol }}>{v}</span>
+        </span>
+      ))}
+      <button onClick={() => setOpen((o) => !o)} className="hover:underline" style={{ color: onCol }}>{open ? "סגירה" : "שינוי"}</button>
+    </div>
+  );
+  if (!open) return summary;
   return (
     <div className="flex flex-col gap-4">
+      {summary}
       <div>
         {label("ערכאה")}
         {row(court, setCourt, <div className="inline-flex rounded-[4px] overflow-hidden" style={{ border: `1px solid ${line}` }}>
