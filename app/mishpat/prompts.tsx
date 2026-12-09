@@ -1996,7 +1996,6 @@ function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMa
   const line = isDark ? dk.border : c.inputBorder;
   const onBg = isDark ? "#243354" : "#f0f5ff";
   const onCol = isDark ? dk.blue : c.primary;
-  const label = (t: string) => <div className="text-[12px] mb-1.5" style={{ color: subCol }}>{t}</div>;
   const chip = (v: string, on: boolean, pick: () => void) => (
     <button
       key={v} onClick={pick}
@@ -2006,94 +2005,111 @@ function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMa
       {v}
     </button>
   );
-  // Each row starts closed, showing only its current value and "שינוי"; it opens on its own, and
-  // picking a value closes it again. Most prompts stay כללי, and thirty options on screen made a
-  // new prompt look like a form to fill in (Hanna, 2026-12-09).
-  const [openRows, setOpenRows] = useState<string[]>([]);
-  const isOpen = (k: string) => openRows.includes(k);
-  const setOpen = (k: string, o: boolean) => setOpenRows((rs) => (o ? [...rs.filter((r) => r !== k), k] : rs.filter((r) => r !== k)));
-  const link = (k: string) => (
-    <button onClick={() => setOpen(k, !isOpen(k))} className="h-7 flex-none text-[12.5px] hover:underline" style={{ color: onCol }}>
-      {isOpen(k) ? "סגירה" : "שינוי"}
-    </button>
-  );
-  const row = (k: string, v: string, set: (v: string) => void, rest: React.ReactNode) => {
-    const pick = (x: string) => { set(x); setOpen(k, false); };
-    if (!isOpen(k))
-      return (
-        <div className="flex items-center gap-3">
-          {chip(v, true, () => setOpen(k, true))}
-          {link(k)}
-        </div>
-      );
-    return (
-      <div className="flex items-start gap-3">
-        {/* כללי: a framed chip in grey text; picked, it turns blue like any choice (Hanna, 2026-12-08) */}
-        <button onClick={() => pick(GENERAL)} className="h-7 px-3 pt-px flex-none flex items-center rounded-full text-[12.5px]"
-          style={{ border: `1px solid ${v === GENERAL ? onCol : line}`, color: v === GENERAL ? onCol : subCol, backgroundColor: v === GENERAL ? onBg : "transparent" }}>
-          {GENERAL}
-        </button>
-        <div className="min-w-0" onClickCapture={() => setTimeout(() => setOpen(k, false), 0)}>{rest}</div>
-        {link(k)}
-      </div>
-    );
-  };
+  // Four property chips in one line ("ערכאה: כללי ▾"), like Linear or the filters in Google and
+  // Airbnb: each opens a small popover with that field's choices, and picking closes it. Most
+  // prompts stay כללי, and thirty options on screen made a new prompt look like a form to fill in
+  // (Hanna, 2026-12-09).
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!openKey) return;
+    const down = (e: MouseEvent) => { if (!boxRef.current?.contains(e.target as Node)) setOpenKey(null); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpenKey(null); };
+    document.addEventListener("mousedown", down);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", down); document.removeEventListener("keydown", esc); };
+  }, [openKey]);
   const matters = mattersOf(caseType).filter((x) => x !== GENERAL);
   const stages = STAGES.filter((x) => x !== GENERAL);
-  return (
-    <div className="flex flex-col gap-4">
-      <div>
-        {label("ערכאה")}
-        {row("court", court, setCourt, <div className="inline-flex rounded-[4px] overflow-hidden" style={{ border: `1px solid ${line}` }}>
-          {COURTS.filter((x) => x !== GENERAL).map((v, i) => (
-            <button
-              key={v} onClick={() => setCourt(v)}
-              className="h-7 px-4 text-[12.5px] transition-colors"
-              style={{ backgroundColor: court === v ? onBg : "transparent", color: court === v ? onCol : textCol, borderInlineStart: i ? `1px solid ${line}` : "none" }}
-            >
-              {v}
+  // inside a popover: כללי first, then that field's options; picking closes the popover
+  const options = (v: string, pick: (v: string) => void, rest: React.ReactNode) => (
+    <div className="flex items-start gap-3">
+      <button onClick={() => pick(GENERAL)} className="h-7 px-3 pt-px flex-none flex items-center rounded-full text-[12.5px]"
+        style={{ border: `1px solid ${v === GENERAL ? onCol : line}`, color: v === GENERAL ? onCol : subCol, backgroundColor: v === GENERAL ? onBg : "transparent" }}>
+        {GENERAL}
+      </button>
+      <div className="min-w-0">{rest}</div>
+    </div>
+  );
+  const pickCourt = (v: string) => { setCourt(v); setOpenKey(null); };
+  // a sub-topic only exists under its תחום, so picking one goes straight on to its sub-topics
+  const pickCase = (v: string) => { pickCaseType(v); setOpenKey(v !== GENERAL && (MATTERS_BY[v]?.length ?? 0) > 0 ? "matter" : null); };
+  const pickMatter = (v: string) => { setMatter(v); setOpenKey(null); };
+  const pickStage = (v: string) => { setStage(v); setOpenKey(null); };
+  const panels: Record<string, React.ReactNode> = {
+    court: options(court, pickCourt,
+      <div className="inline-flex rounded-[4px] overflow-hidden" style={{ border: `1px solid ${line}` }}>
+        {COURTS.filter((x) => x !== GENERAL).map((v, i) => (
+          <button key={v} onClick={() => pickCourt(v)} className="h-7 px-4 text-[12.5px] whitespace-nowrap transition-colors"
+            style={{ backgroundColor: court === v ? onBg : "transparent", color: court === v ? onCol : textCol, borderInlineStart: i ? `1px solid ${line}` : "none" }}>
+            {v}
+          </button>
+        ))}
+      </div>),
+    case: options(caseType, pickCase,
+      <div className="flex flex-wrap gap-2">{CASE_TYPES.filter((x) => x !== GENERAL).map((v) => chip(v, caseType === v, () => pickCase(v)))}</div>),
+    matter: options(matter, pickMatter,
+      <div className="flex flex-wrap gap-2">{matters.map((v) => chip(v, matter === v, () => pickMatter(v)))}</div>),
+    // a timeline of radio buttons; each name starts where its button starts, and the line stops
+    // short of the buttons (Hanna, 2026-12-09)
+    stage: options(stage, pickStage,
+      <div className="flex pt-[6px]">
+        {stages.map((v, i, all) => {
+          const on = v === stage;
+          const last = i === all.length - 1;
+          return (
+            <button key={v} onClick={() => pickStage(v)} className="relative w-[80px] flex flex-col items-start gap-1.5 group">
+              <span className="size-4 rounded-full flex items-center justify-center"
+                style={{ border: `1px solid ${on ? onCol : isDark ? dk.textMuted : "#b9bdcc"}` }}>
+                <span className={`size-2 rounded-full ${on ? "" : "opacity-0 group-hover:opacity-40"}`} style={{ backgroundColor: onCol }} />
+              </span>
+              <span className="text-[12px] whitespace-nowrap" style={{ color: on ? onCol : textCol, fontWeight: on ? 500 : 400 }}>{v}</span>
+              {!last && <span className="absolute top-[7.5px] h-px" style={{ insetInlineStart: 24, insetInlineEnd: 8, backgroundColor: line }} />}
             </button>
-          ))}
-        </div>)}
-      </div>
-
-      <div>
-        {label("תחום")}
-        {row("case", caseType, pickCaseType, <div className="flex flex-wrap gap-2">{CASE_TYPES.filter((x) => x !== GENERAL).map((v) => chip(v, caseType === v, () => { pickCaseType(v); setOpen("matter", true); }))}</div>)}
-        {caseType !== GENERAL && matters.length > 0 && (
-          <div className="mt-2 p-3 rounded-[4px]" style={{ backgroundColor: isDark ? dk.input : "#f4f6f9" }}>
-            {label(`תת תחום ב${caseType}`)}
-            {row("matter", matter, setMatter, <div className="flex flex-wrap gap-2">{matters.map((v) => chip(v, matter === v, () => setMatter(v)))}</div>)}
+          );
+        })}
+      </div>),
+  };
+  const fields = [
+    { k: "court", t: "ערכאה", v: court },
+    { k: "case", t: "תחום", v: caseType },
+    { k: "matter", t: "תת תחום", v: matter, off: caseType === GENERAL || matters.length === 0 },
+    { k: "stage", t: "שלב בתיק", v: stage },
+  ];
+  return (
+    <div ref={boxRef} className="relative flex items-center gap-2 flex-wrap">
+      {fields.map(({ k, t, v, off }) => {
+        const open = openKey === k;
+        const set = v !== GENERAL;
+        return (
+          <div key={k}>
+            <button
+              onClick={() => !off && setOpenKey(open ? null : k)}
+              title={off ? "יש לבחור קודם תחום" : undefined}
+              className={`h-7 ps-3 pe-2 pt-px flex items-center gap-1 rounded-full text-[12.5px] whitespace-nowrap transition-colors ${off ? "cursor-default" : "hover:border-[#0073ea]"}`}
+              style={{
+                border: `1px solid ${open || set ? onCol : line}`,
+                backgroundColor: set ? onBg : "transparent",
+                opacity: off ? 0.5 : 1,
+              }}
+            >
+              <span style={{ color: subCol }}>{t}:</span>
+              <span style={{ color: set ? onCol : textCol }}>{v}</span>
+              <ChevronDown size={14} style={{ color: subCol, transform: open ? "rotate(180deg)" : undefined }} className="transition-transform" />
+            </button>
           </div>
-        )}
-      </div>
-
-      <div>
-        {label("שלב בתיק")}
-        {/* A timeline of radio buttons, the כללי chip level with them. Each name starts where its button
-            starts, and the line stops short of the buttons (Hanna, 2026-12-09). */}
-        {row("stage", stage, setStage,
-        <div className="flex pt-[6px]">
-          {stages.map((v, i, all) => {
-            const on = v === stage;
-            const last = i === all.length - 1;
-            return (
-              <button key={v} onClick={() => setStage(v)} className="relative w-[80px] flex flex-col items-start gap-1.5 group">
-                <span
-                  className="size-4 rounded-full flex items-center justify-center"
-                  style={{ border: `1px solid ${on ? onCol : isDark ? dk.textMuted : "#b9bdcc"}` }}
-                >
-                  <span className={`size-2 rounded-full ${on ? "" : "opacity-0 group-hover:opacity-40"}`} style={{ backgroundColor: onCol }} />
-                </span>
-                <span className="text-[12px] whitespace-nowrap" style={{ color: on ? onCol : textCol, fontWeight: on ? 500 : 400 }}>{v}</span>
-                {!last && (
-                  <span className="absolute top-[7.5px] h-px" style={{ insetInlineStart: 24, insetInlineEnd: 8, backgroundColor: line }} />
-                )}
-              </button>
-            );
-          })}
-        </div>)}
-      </div>
+        );
+      })}
+      {/* anchored to the line's start, not the chip: the last chips sit far to the left, and a
+          popover opened from them would run out of the pane */}
+      {openKey && (
+        <div
+          className="absolute top-full mt-2 z-30 p-3 rounded-[6px] w-max"
+          style={{ insetInlineStart: 0, maxWidth: "min(560px, 100%)", backgroundColor: isDark ? dk.surface : "white", border: `1px solid ${line}`, boxShadow: "0 8px 24px rgba(0,0,0,0.12)" }}
+        >
+          {panels[openKey]}
+        </div>
+      )}
     </div>
   );
 }
