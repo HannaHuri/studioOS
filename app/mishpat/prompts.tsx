@@ -2066,10 +2066,10 @@ function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMa
           </div>
         );
       })}
-      {/* opens in the page, not floating: one full-width light-grey area under the chips, the same
-          for every field (Hanna, 2026-12-09: popovers of different sizes looked odd) */}
+      {/* opens in the page, not floating: one full-width area under the chips, the same
+          for every field (Hanna, 2026-12-09: popovers of different sizes looked odd; no grey, which read as disabled) */}
       {openKey && (
-        <div className="basis-full mt-1 p-3 rounded-[4px]" style={{ backgroundColor: isDark ? dk.input : "#f4f6f9" }}>
+        <div className="basis-full mt-2">
           {panels[openKey]}
         </div>
       )}
