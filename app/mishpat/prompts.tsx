@@ -2057,7 +2057,7 @@ function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMa
               title={off ? "יש לבחור קודם תחום" : undefined}
               className={`h-9 ps-3 pe-2 pt-px flex items-center gap-1 rounded-full text-[12.5px] whitespace-nowrap transition-colors ${off ? "cursor-default" : "hover:border-[#0073ea]"}`}
               style={{
-                border: `1px solid ${open ? onCol : line}`, // blue only while open; a picked value reads like any other (Hanna, 2026-12-09)
+                border: `1px solid ${open || v !== GENERAL ? onCol : line}`, // blue frame while open or once a value is picked; text stays dark, no fill (Hanna, 2026-12-09)
                 backgroundColor: "transparent",
                 opacity: off ? 0.5 : 1,
               }}
