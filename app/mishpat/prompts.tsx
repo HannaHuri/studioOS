@@ -2090,10 +2090,11 @@ function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMa
 
       <div>
         {label("שלב בתיק")}
-        {/* A timeline of radio buttons, כללי first on the same line. Each name starts where its button
+        {/* A timeline of radio buttons, the כללי chip level with them. Each name starts where its button
             starts, and the line stops short of the buttons (Hanna, 2026-12-09). */}
-        <div className="flex">
-          {[GENERAL, ...stages].map((v, i, all) => {
+        {row(stage, setStage,
+        <div className="flex pt-[6px]">
+          {stages.map((v, i, all) => {
             const on = v === stage;
             const last = i === all.length - 1;
             return (
@@ -2105,14 +2106,13 @@ function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMa
                   <span className={`size-2 rounded-full ${on ? "" : "opacity-0 group-hover:opacity-40"}`} style={{ backgroundColor: onCol }} />
                 </span>
                 <span className="text-[12px] whitespace-nowrap" style={{ color: on ? onCol : textCol, fontWeight: on ? 500 : 400 }}>{v}</span>
-                {/* כללי isn't a stage, so no line runs from it */}
-                {i > 0 && !last && (
+                {!last && (
                   <span className="absolute top-[7.5px] h-px" style={{ insetInlineStart: 24, insetInlineEnd: 8, backgroundColor: line }} />
                 )}
               </button>
             );
           })}
-        </div>
+        </div>)}
       </div>
     </div>
   );
