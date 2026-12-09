@@ -2093,7 +2093,7 @@ function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMa
         {/* A timeline of radio buttons, the כללי chip level with them. Each name starts where its button
             starts, and the line stops short of the buttons (Hanna, 2026-12-09). */}
         {row(stage, setStage,
-        <div className="flex pt-[6px] ps-3">
+        <div className="flex pt-[6px]">
           {stages.map((v, i, all) => {
             const on = v === stage;
             const last = i === all.length - 1;
