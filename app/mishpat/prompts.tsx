@@ -2006,41 +2006,45 @@ function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMa
       {v}
     </button>
   );
-  // כללי looks the same in every row: its own chip, a thin divider, then that row's options
-  const row = (v: string, set: (v: string) => void, rest: React.ReactNode) => (
-    <div className="flex items-start gap-3">
-      {/* a framed chip in grey text; picked, it turns blue like any choice (Hanna, 2026-12-08) */}
-      <button onClick={() => set(GENERAL)} className="h-7 px-3 pt-px flex-none flex items-center rounded-full text-[12.5px]"
-        style={{ border: `1px solid ${v === GENERAL ? onCol : line}`, color: v === GENERAL ? onCol : subCol, backgroundColor: v === GENERAL ? onBg : "transparent" }}>
-        {GENERAL}
-      </button>
-      <div className="flex-1 min-w-0">{rest}</div>
-    </div>
+  // Each row starts closed, showing only its current value and "שינוי"; it opens on its own, and
+  // picking a value closes it again. Most prompts stay כללי, and thirty options on screen made a
+  // new prompt look like a form to fill in (Hanna, 2026-12-09).
+  const [openRows, setOpenRows] = useState<string[]>([]);
+  const isOpen = (k: string) => openRows.includes(k);
+  const setOpen = (k: string, o: boolean) => setOpenRows((rs) => (o ? [...rs.filter((r) => r !== k), k] : rs.filter((r) => r !== k)));
+  const link = (k: string) => (
+    <button onClick={() => setOpen(k, !isOpen(k))} className="h-7 flex-none text-[12.5px] hover:underline" style={{ color: onCol }}>
+      {isOpen(k) ? "סגירה" : "שינוי"}
+    </button>
   );
+  const row = (k: string, v: string, set: (v: string) => void, rest: React.ReactNode) => {
+    const pick = (x: string) => { set(x); setOpen(k, false); };
+    if (!isOpen(k))
+      return (
+        <div className="flex items-center gap-3">
+          {chip(v, true, () => setOpen(k, true))}
+          {link(k)}
+        </div>
+      );
+    return (
+      <div className="flex items-start gap-3">
+        {/* כללי: a framed chip in grey text; picked, it turns blue like any choice (Hanna, 2026-12-08) */}
+        <button onClick={() => pick(GENERAL)} className="h-7 px-3 pt-px flex-none flex items-center rounded-full text-[12.5px]"
+          style={{ border: `1px solid ${v === GENERAL ? onCol : line}`, color: v === GENERAL ? onCol : subCol, backgroundColor: v === GENERAL ? onBg : "transparent" }}>
+          {GENERAL}
+        </button>
+        <div className="min-w-0" onClickCapture={() => setTimeout(() => setOpen(k, false), 0)}>{rest}</div>
+        {link(k)}
+      </div>
+    );
+  };
   const matters = mattersOf(caseType).filter((x) => x !== GENERAL);
   const stages = STAGES.filter((x) => x !== GENERAL);
-  // Closed by default: most prompts stay כללי, and thirty options on screen made a new prompt look
-  // like a form to fill in. One line says what's set; "שינוי" opens the choices (Hanna, 2026-12-09).
-  const [open, setOpen] = useState(false);
-  const summary = (
-    <div className="flex items-center gap-x-3 gap-y-1 flex-wrap text-[12.5px]">
-      {([["ערכאה", court], ["תחום", caseType], ["תת תחום", matter], ["שלב בתיק", stage]] as const).map(([t, v], i) => (
-        <span key={t} className="flex items-center gap-1">
-          {i > 0 && <span className="me-2" style={{ color: line }}>·</span>}
-          <span style={{ color: subCol }}>{t}</span>
-          <span style={{ color: textCol }}>{v}</span>
-        </span>
-      ))}
-      <button onClick={() => setOpen((o) => !o)} className="hover:underline" style={{ color: onCol }}>{open ? "סגירה" : "שינוי"}</button>
-    </div>
-  );
-  if (!open) return summary;
   return (
     <div className="flex flex-col gap-4">
-      {summary}
       <div>
         {label("ערכאה")}
-        {row(court, setCourt, <div className="inline-flex rounded-[4px] overflow-hidden" style={{ border: `1px solid ${line}` }}>
+        {row("court", court, setCourt, <div className="inline-flex rounded-[4px] overflow-hidden" style={{ border: `1px solid ${line}` }}>
           {COURTS.filter((x) => x !== GENERAL).map((v, i) => (
             <button
               key={v} onClick={() => setCourt(v)}
@@ -2055,11 +2059,11 @@ function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMa
 
       <div>
         {label("תחום")}
-        {row(caseType, pickCaseType, <div className="flex flex-wrap gap-2">{CASE_TYPES.filter((x) => x !== GENERAL).map((v) => chip(v, caseType === v, () => pickCaseType(v)))}</div>)}
+        {row("case", caseType, pickCaseType, <div className="flex flex-wrap gap-2">{CASE_TYPES.filter((x) => x !== GENERAL).map((v) => chip(v, caseType === v, () => { pickCaseType(v); setOpen("matter", true); }))}</div>)}
         {caseType !== GENERAL && matters.length > 0 && (
           <div className="mt-2 p-3 rounded-[4px]" style={{ backgroundColor: isDark ? dk.input : "#f4f6f9" }}>
             {label(`תת תחום ב${caseType}`)}
-            {row(matter, setMatter, <div className="flex flex-wrap gap-2">{matters.map((v) => chip(v, matter === v, () => setMatter(v)))}</div>)}
+            {row("matter", matter, setMatter, <div className="flex flex-wrap gap-2">{matters.map((v) => chip(v, matter === v, () => setMatter(v)))}</div>)}
           </div>
         )}
       </div>
@@ -2068,7 +2072,7 @@ function ClassifyPicker({ court, setCourt, caseType, pickCaseType, matter, setMa
         {label("שלב בתיק")}
         {/* A timeline of radio buttons, the כללי chip level with them. Each name starts where its button
             starts, and the line stops short of the buttons (Hanna, 2026-12-09). */}
-        {row(stage, setStage,
+        {row("stage", stage, setStage,
         <div className="flex pt-[6px]">
           {stages.map((v, i, all) => {
             const on = v === stage;
