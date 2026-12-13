@@ -6,12 +6,13 @@
 // item (model switching may come back), the version stays as short text so it can be read at a glance.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronUp, Cpu, ExternalLink, HelpCircle, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, ExternalLink, HelpCircle, X } from "lucide-react";
 import { c, dk, FONT } from "./theme";
 
 export const APP_VERSION = "2.9.2";
 export const MODEL_NAME = "gemini-3.5-flash";
 const MODELS = [MODEL_NAME];
+const MODEL_SHORT = "3.5-flash"; // what fits the 55px bar, as on the product chip today
 const GUIDE_URL = "#"; // the full guide lives outside the prototype
 
 /* ── Tooltip that opens to the left of the bar (replaces the browser's own title tooltip) ── */
@@ -205,56 +206,59 @@ export function SidebarBottom({ isDark, iconCol }: { isDark: boolean; iconCol: s
   const [notes, setNotes] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
   const hover = isDark ? "hover:bg-white/5" : "hover:bg-black/5";
+  const textBtn = `h-5 flex items-center justify-center rounded transition-colors ${hover}`;
   return (
-    <div className="flex flex-col items-center gap-2">
+    <div className="flex flex-col items-center">
       <SideTip label="מדריך ועזרה" isDark={isDark}>
         <button ref={helpRef} onClick={() => { setNotes(false); setHelp(true); }} aria-label="מדריך ועזרה" className={`size-8 flex items-center justify-center rounded transition-colors ${hover}`} style={{ color: help ? c.primary : iconCol }}>
           <HelpCircle size={20} />
         </button>
       </SideTip>
-      <div className="relative">
-        <SideTip label={`מודל: ${MODEL_NAME}`} isDark={isDark}>
+      {/* model and version as short text, one "about the system" block under the "?" (as in /lab) */}
+      <div className="flex flex-col items-center" style={{ marginTop: 4, fontFamily: FONT, fontSize: 12, lineHeight: "16px", direction: "ltr" }}>
+        <div className="relative">
+          <SideTip label={MODEL_NAME} isDark={isDark}>
+            <button
+              onClick={() => setModelOpen((v) => !v)} aria-label={`מודל: ${MODEL_NAME}`} aria-haspopup="menu" aria-expanded={modelOpen}
+              className={textBtn} style={{ padding: "0 2px", color: modelOpen ? c.primary : isDark ? dk.textMuted : c.textLight }}
+            >
+              {MODEL_SHORT}
+            </button>
+          </SideTip>
+          {modelOpen && (
+            <>
+              <div className="fixed inset-0 z-[190]" onClick={() => setModelOpen(false)} />
+              {/* a real picker even with one model: more models only add rows (Hanna, 2026-12-13) */}
+              <div
+                role="menu" aria-label="מודל"
+                className="absolute z-[200] rounded-lg bg-white"
+                style={{ right: 60, bottom: -8, width: 220, padding: 8, direction: "rtl", fontFamily: FONT, boxShadow: "0 4px 16px rgba(0,0,0,0.16), 0 0 0 1px rgba(0,0,0,0.04)" }}
+              >
+                <div style={{ padding: "4px 8px 8px", fontSize: 12, color: c.textLight }}>מודל</div>
+                {MODELS.map((m) => (
+                  <button
+                    key={m} role="menuitemradio" aria-checked={m === MODEL_NAME}
+                    onClick={() => setModelOpen(false)}
+                    className="w-full h-8 flex items-center justify-between rounded hover:bg-[#f5f6f8] transition-colors"
+                    style={{ padding: "0 8px", fontSize: 14, color: c.text }}
+                  >
+                    <span style={{ direction: "ltr" }}>{m}</span>
+                    {m === MODEL_NAME && <Check size={16} style={{ color: c.primary }} />}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+        <SideTip label="עדכוני גרסה" isDark={isDark}>
           <button
-            onClick={() => setModelOpen((v) => !v)} aria-label={`מודל: ${MODEL_NAME}`} aria-haspopup="menu" aria-expanded={modelOpen}
-            className={`size-8 flex items-center justify-center rounded transition-colors ${hover}`} style={{ color: modelOpen ? c.primary : iconCol }}
+            ref={notesRef} onClick={() => { setHelp(false); setNotes(true); }} aria-label={`גרסה ${APP_VERSION}, עדכוני גרסה`}
+            className={textBtn} style={{ padding: "0 4px", color: notes ? c.primary : iconCol, opacity: notes ? 1 : 0.7 }}
           >
-            <Cpu size={20} />
+            v{APP_VERSION}
           </button>
         </SideTip>
-        {modelOpen && (
-          <>
-            <div className="fixed inset-0 z-[190]" onClick={() => setModelOpen(false)} />
-            {/* a real picker even with one model: more models only add rows (Hanna, 2026-12-13) */}
-            <div
-              role="menu" aria-label="מודל"
-              className="absolute z-[200] rounded-lg bg-white"
-              style={{ right: 52, bottom: 0, width: 220, padding: 8, direction: "rtl", fontFamily: FONT, boxShadow: "0 4px 16px rgba(0,0,0,0.16), 0 0 0 1px rgba(0,0,0,0.04)" }}
-            >
-              <div style={{ padding: "4px 8px 8px", fontSize: 12, color: c.textLight }}>מודל</div>
-              {MODELS.map((m) => (
-                <button
-                  key={m} role="menuitemradio" aria-checked={m === MODEL_NAME}
-                  onClick={() => setModelOpen(false)}
-                  className="w-full h-8 flex items-center justify-between rounded hover:bg-[#f5f6f8] transition-colors"
-                  style={{ padding: "0 8px", fontSize: 14, color: c.text }}
-                >
-                  <span style={{ direction: "ltr" }}>{m}</span>
-                  {m === MODEL_NAME && <Check size={16} style={{ color: c.primary }} />}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
       </div>
-      <SideTip label="עדכוני גרסה" isDark={isDark}>
-        <button
-          ref={notesRef} onClick={() => { setHelp(false); setNotes(true); }} aria-label={`גרסה ${APP_VERSION}, עדכוני גרסה`}
-          className={`h-6 flex items-center justify-center rounded transition-colors ${hover}`}
-          style={{ padding: "0 4px", fontSize: 12, lineHeight: "16px", fontFamily: FONT, color: notes ? c.primary : iconCol, direction: "ltr" }}
-        >
-          v{APP_VERSION}
-        </button>
-      </SideTip>
       {help && <HelpModal anchor={helpRef.current} onClose={() => setHelp(false)} />}
       {notes && <ReleaseNotesModal anchor={notesRef.current} onClose={() => setNotes(false)} />}
     </div>
