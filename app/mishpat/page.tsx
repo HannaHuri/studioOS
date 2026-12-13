@@ -3535,10 +3535,12 @@ export default function MishpatPage() {
         {/* ── LEFT: Documents — column that PUSHES the chat (push mode); a 40px rail launcher in drawer mode ── */}
         <div
           className="relative flex-shrink-0 transition-all duration-300"
-          style={{ width: isPanelOpen && !narrow ? "300px" : "40px", overflow: "visible", boxShadow: "0px 1px 2px rgba(0,0,0,0.3),0px 1px 3px 1px rgba(0,0,0,0.15)" }}
+          style={{ width: isPanelOpen && !narrow ? "300px" : "40px", overflow: "visible", boxShadow: "0px 1px 2px rgba(0,0,0,0.3),0px 1px 3px 1px rgba(0,0,0,0.15)",
+            // main version: a thin grey line between the documents and the chat, the toggle sits on it (Hanna, 2026-12-13)
+            ...(dev || lite ? {} : { borderRight: `1px solid ${isDark ? dk.border : "#dcdee8"}` }) }}
         >
           <div className="absolute inset-0 overflow-y-auto docs-scroll" style={{ overflowX: "visible" }}>
-            {isPanelOpen && !narrow ? <DocumentPanelOpen isDark={isDark} docs={docs} setDocs={setDocs} lines={!dev && !lite} /> : <DocumentPanelClosed isDark={isDark} />}
+            {isPanelOpen && !narrow ? <DocumentPanelOpen isDark={isDark} docs={docs} setDocs={setDocs} /> : <DocumentPanelClosed isDark={isDark} />}
           </div>
 
           {/* Toggle button */}
@@ -3652,7 +3654,7 @@ export default function MishpatPage() {
           {/* Documents drawer (narrow) — overlays from the left */}
           {narrow && isPanelOpen && (
             <div className="absolute top-0 bottom-0 left-0 z-40" style={{ width: "300px", maxWidth: "85%", backgroundColor: isDark ? dk.surface : "white" }}>
-              <div className="absolute inset-0 overflow-y-auto docs-scroll"><DocumentPanelOpen isDark={isDark} docs={docs} setDocs={setDocs} lines={!dev && !lite} /></div>
+              <div className="absolute inset-0 overflow-y-auto docs-scroll"><DocumentPanelOpen isDark={isDark} docs={docs} setDocs={setDocs} /></div>
               <button onClick={() => setIsPanelOpen(false)} className="absolute z-50 size-6 flex items-center justify-center rounded-full bg-white shadow" style={{ top: "8px", right: "8px", border: `1px solid ${c.border}` }} title="סגור">
                 <X size={14} style={{ color: c.iconGray }} />
               </button>
