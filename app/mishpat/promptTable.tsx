@@ -12,7 +12,7 @@
    ────────────────────────────────────────────────────────────────────────── */
 
 import { Fragment, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
-import { Bookmark, Pin, ChevronDown, GripVertical, Maximize2, Minimize2, MoreVertical, Plus, Search, ShieldAlert, WandSparkles, X } from "lucide-react";
+import { Bookmark, Pin, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, GripVertical, Maximize2, Minimize2, MoreVertical, Plus, Search, ShieldAlert, WandSparkles, X } from "lucide-react";
 import { c, dk, FONT } from "./theme";
 import { Tick } from "./proofread";
 import {
@@ -77,6 +77,10 @@ const MIN_PANEL = 480; // the narrowest the prompts panel may be dragged
 const MORE_W = 72; // the "עוד N" button
 const COLS_LS_KEY = "mishpat-promptCols-v10"; // v5: tags gone, content in; v8: the author column on by default; v9: it moved after תת תחום; v10: content on at every width
 const COLW_LS_KEY = "mishpat-promptColW-v1";
+// rows per page: 25 by default (Hanna, 2026-12-13: about 15 rows fit on screen, so 25 is a screen and a half)
+const PAGE_SIZES = [25, 50, 100] as const;
+const PAGESIZE_LS_KEY = "mishpat-promptPageSize-v1";
+const PAGE_SS_KEY = "mishpat-promptPage-v1";
 type ColState = { order: ColKey[]; shown: Record<ColKey, boolean> };
 // The panel only mounts once the library is opened, after hydration, so it can read storage up front
 // the content column is on by default only where the table is wide enough to show it (Hanna, 2026-11-08)
@@ -328,6 +332,34 @@ export function PromptTablePanel({
     return [...pinned, ...ordered.filter((pr) => !pr.pinned)];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `pass` only reads f, m and lite
   }, [prompts, f, m, lite]);
+
+  // Paging (dev's pager, 2026-12-13): 25 / 50 / 100 rows. The page is kept while the editor is open
+  // and comes back with the table; any change of search, filter or sort goes back to page 1.
+  const [pageSize, setPageSizeState] = useState<number>(() => {
+    try { const v = Number(window.localStorage.getItem(PAGESIZE_LS_KEY)); return (PAGE_SIZES as readonly number[]).includes(v) ? v : 25; } catch { return 25; }
+  });
+  const [page, setPageState] = useState<number>(() => {
+    try { return Math.max(1, Number(window.sessionStorage.getItem(PAGE_SS_KEY)) || 1); } catch { return 1; }
+  });
+  const setPage = (n: number) => {
+    setPageState(n);
+    try { window.sessionStorage.setItem(PAGE_SS_KEY, String(n)); } catch { /* ignore */ }
+    if (scroller.current) scroller.current.scrollTop = 0;
+  };
+  const setPageSize = (n: number) => {
+    setPageSizeState(n);
+    try { window.localStorage.setItem(PAGESIZE_LS_KEY, String(n)); } catch { /* ignore */ }
+    setPage(1);
+  };
+  const firstRun = useRef(true);
+  useEffect(() => {
+    if (firstRun.current) { firstRun.current = false; return; }
+    setPage(1);
+  }, [f, m]);
+  const pageCount = Math.max(1, Math.ceil(list.length / pageSize));
+  const curPage = Math.min(page, pageCount);
+  const pageRows = list.slice((curPage - 1) * pageSize, curPage * pageSize);
+  const paged = list.length > PAGE_SIZES[0]; // one page at the smallest size: no pager at all
 
   const facets = useMemo(() => {
     // each count leaves out its own filter's picks, so it says what ticking that value would add
@@ -700,7 +732,7 @@ export function PromptTablePanel({
             </div>
           )}
 
-          {list.map((pr) => {
+          {pageRows.map((pr) => {
             const active = openId === pr.id;
             return (
               <div
@@ -741,20 +773,44 @@ export function PromptTablePanel({
             );
           })}
 
-          {/* the count, with the platform's disclaimer behind the i — the chat carries its own
-              disclaimer, and two of them side by side read as one too many */}
-          <div className="pt-3 px-2 flex items-center gap-1 text-[12.5px]" style={{ color: subCol }}>
-            <button
-              onClick={(e) => { const rect = e.currentTarget.getBoundingClientRect(); setInfo((v) => (v ? null : rect)); }}
-              className="size-6 flex items-center justify-center rounded transition-colors hover:bg-black/5"
-              style={{ color: info ? c.primary : subCol }}
-              title="על מאגר הפרומפטים"
-            >
-              <ShieldAlert size={14} />
-            </button>
-            <span>{list.length} פרומפטים</span>
-          </div>
         </div>
+      </div>
+
+      {/* the footer stays under the rows, always in view: the count with the platform's disclaimer
+          behind the shield, then (only past one page) the pages and the rows per page */}
+      <div className="flex-none px-5 pt-2 pb-1 flex items-center gap-2 text-[12.5px]" style={{ color: subCol, borderTop: `1px solid ${rowLine}` }}>
+        <button
+          onClick={(e) => { const rect = e.currentTarget.getBoundingClientRect(); setInfo((v) => (v ? null : rect)); }}
+          className="size-6 flex-none flex items-center justify-center rounded transition-colors hover:bg-black/5"
+          style={{ color: info ? c.primary : subCol }}
+          title="על מאגר הפרומפטים"
+        >
+          <ShieldAlert size={14} />
+        </button>
+        <span className="whitespace-nowrap">
+          {paged
+            ? <><bdi dir="ltr">{(curPage - 1) * pageSize + 1}-{Math.min(curPage * pageSize, list.length)}</bdi> מתוך {list.length} פרומפטים</>
+            : <>{list.length} פרומפטים</>}
+        </span>
+        {paged && (
+          <>
+            <div className="flex-1" />
+            {pageCount > 1 && <Pager page={curPage} count={pageCount} onPage={setPage} isDark={isDark} />}
+            <div className="flex items-center gap-1 ms-3 whitespace-nowrap">
+              <span>שורות בעמוד:</span>
+              {PAGE_SIZES.map((n) => (
+                <button key={n} onClick={() => setPageSize(n)}
+                  className="h-6 min-w-[28px] px-1 rounded-[4px] text-[12.5px] transition-colors"
+                  style={n === pageSize
+                    ? { color: c.primary, backgroundColor: isDark ? "rgba(77,163,255,0.14)" : "#e6effc", fontWeight: 500 }
+                    : { color: subCol }}
+                  onMouseEnter={(e) => { if (n !== pageSize) e.currentTarget.style.backgroundColor = isDark ? "rgba(255,255,255,0.06)" : "#f0f2f5"; }}
+                  onMouseLeave={(e) => { if (n !== pageSize) e.currentTarget.style.backgroundColor = "transparent"; }}
+                >{n}</button>
+              ))}
+            </div>
+          </>
+        )}
       </div>
 
       {tip && (
@@ -782,6 +838,45 @@ export function PromptTablePanel({
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+// Page buttons, RTL: the previous page is on the right (an arrow pointing right), the next on the left.
+// First/last jumps only from 4 pages on: with 2-3 pages they are noise in a narrow panel.
+function Pager({ page, count, onPage, isDark }: { page: number; count: number; onPage: (n: number) => void; isDark: boolean }) {
+  const muted = isDark ? dk.textMuted : c.iconGray;
+  const hover = isDark ? "rgba(255,255,255,0.06)" : "#f0f2f5";
+  // up to 5 numbers around the current page
+  const from = Math.max(1, Math.min(page - 2, count - 4));
+  const nums = Array.from({ length: Math.min(5, count) }, (_, i) => from + i);
+  const arrow = (to: number, icon: ReactNode, title: string) => {
+    const off = to < 1 || to > count || to === page;
+    return (
+      <button disabled={off} onClick={() => onPage(to)} title={title}
+        className={`size-6 flex items-center justify-center rounded-[4px] transition-colors ${off ? "" : isDark ? "hover:bg-white/5" : "hover:bg-black/5"}`}
+        style={{ color: muted, opacity: off ? 0.35 : 1, cursor: off ? "default" : "pointer" }}
+      >{icon}</button>
+    );
+  };
+  const jumps = count >= 4;
+  return (
+    <div className="flex items-center gap-0.5">
+      {jumps && arrow(1, <ChevronsRight size={15} />, "עמוד ראשון")}
+      {arrow(page - 1, <ChevronRight size={15} />, "עמוד קודם")}
+      {nums.map((n) => (
+        <button key={n} onClick={() => onPage(n)}
+          className="h-6 min-w-[24px] px-1 rounded-[4px] text-[12.5px] transition-colors"
+          style={n === page
+            ? { color: c.primary, border: `1px solid ${c.primary}`, backgroundColor: isDark ? "rgba(77,163,255,0.14)" : "#e6effc", fontWeight: 500 }
+            : { color: isDark ? dk.textMuted : c.textGray, border: "1px solid transparent" }}
+          onMouseEnter={(e) => { if (n !== page) e.currentTarget.style.backgroundColor = hover; }}
+          onMouseLeave={(e) => { if (n !== page) e.currentTarget.style.backgroundColor = "transparent"; }}
+          aria-current={n === page ? "page" : undefined}
+        >{n}</button>
+      ))}
+      {arrow(page + 1, <ChevronLeft size={15} />, "עמוד הבא")}
+      {jumps && arrow(count, <ChevronsLeft size={15} />, "עמוד אחרון")}
     </div>
   );
 }
