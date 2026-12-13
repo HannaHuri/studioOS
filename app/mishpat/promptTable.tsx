@@ -778,7 +778,7 @@ export function PromptTablePanel({
 
       {/* the footer stays under the rows, always in view: the count with the platform's disclaimer
           behind the shield, then (only past one page) the pages and the rows per page */}
-      <div className="flex-none px-5 pt-2 pb-4 flex items-center gap-2 text-[12.5px]" style={{ color: subCol, borderTop: `1px solid ${rowLine}` }}>
+      <div className="flex-none px-5 pt-2 pb-3 flex items-center gap-2 text-[12.5px]" style={{ color: subCol, borderTop: `1px solid ${rowLine}` }}>
         <button
           onClick={(e) => { const rect = e.currentTarget.getBoundingClientRect(); setInfo((v) => (v ? null : rect)); }}
           className="size-6 flex-none flex items-center justify-center rounded transition-colors hover:bg-black/5"
