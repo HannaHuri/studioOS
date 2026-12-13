@@ -3453,17 +3453,18 @@ export default function MishpatPage() {
 
   // Prompts table + editor. The editor sits between the chat and the table while the chat keeps
   // a usable width; past that (or when the editor is expanded) the chat floats over the editor.
+  const BAR_W = 60; // right icon bar (Hanna, 2026-12-13: 55 felt cramped; same as /lab)
   const docsW = isPanelOpen && !narrow ? 300 : 40;
   const A4_W = 840; // the left area: the PDF shown a little larger than its full page (Hanna, 2026-11-09)
-  const promptsMax = vw - 55 - docsW - 380;
-  const promptsW = Math.min(promptsMax, Math.max(promptsMin, promptsWUser ?? Math.max(640, vw - 55 - docsW - A4_W)));
+  const promptsMax = vw - BAR_W - docsW - 380;
+  const promptsW = Math.min(promptsMax, Math.max(promptsMin, promptsWUser ?? Math.max(640, vw - BAR_W - docsW - A4_W)));
   const paneOpen = !narrow && isPromptsOpen && !!promptPane;
-  const chatRoom = vw - 55 - docsW - promptsW - promptPaneW;
+  const chatRoom = vw - BAR_W - docsW - promptsW - promptPaneW;
   const chatFloat = paneOpen && (promptPaneWide || chatRoom < 420);
-  const canDock = vw - 55 - docsW - promptsW - 430 >= 380;
+  const canDock = vw - BAR_W - docsW - promptsW - 430 >= 380;
   const dockChat = () => {
     setPromptPaneWide(false); setChatPos(null); setChatMin(true);
-    setPromptPaneW((w) => Math.min(w, vw - 55 - docsW - promptsW - 430));
+    setPromptPaneW((w) => Math.min(w, vw - BAR_W - docsW - promptsW - 430));
   };
   const startChatDrag = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -3511,7 +3512,7 @@ export default function MishpatPage() {
     e.preventDefault();
     setPromptsResizing(true);
     // 520 keeps the narrow table's fixed columns from crushing the name; the chat keeps ~380px
-    const onMove = (ev: MouseEvent) => setPromptsW(Math.min(vw - 55 - docsW - 380, Math.max(promptsMin, window.innerWidth - 55 - ev.clientX)));
+    const onMove = (ev: MouseEvent) => setPromptsW(Math.min(vw - BAR_W - docsW - 380, Math.max(promptsMin, window.innerWidth - BAR_W - ev.clientX)));
     const onUp = () => {
       setPromptsResizing(false);
       document.removeEventListener("mousemove", onMove);
@@ -3783,7 +3784,7 @@ export default function MishpatPage() {
               isDark={isDark}
               lite={lite}
               prompts={lite ? prompts.filter((x) => !x.parts && !/\[[^\]]+\]/.test(x.body)) : prompts} // the reduced version has no fields to fill (Hanna, 2026-11-24)
-              width={promptsFocus ? vw - 55 : promptsW}
+              width={promptsFocus ? vw - BAR_W : promptsW}
               isFocus={promptsFocus}
               onToggleFocus={() => setPromptsFocus((v) => !v)}
               onClose={togglePrompts}
@@ -3814,7 +3815,7 @@ export default function MishpatPage() {
         )}
 
         {/* ── Right icon bar ── */}
-        <div className="w-[55px] flex-shrink-0 flex flex-col items-center pt-5 pb-4 border-l" style={{ borderColor: isDark ? dk.border : "#ebf3ff", backgroundColor: sidebarBg }}>
+        <div className="flex-shrink-0 flex flex-col items-center pt-5 pb-4 border-l" style={{ width: BAR_W, borderColor: isDark ? dk.border : "#ebf3ff", backgroundColor: sidebarBg }}>
           <div className="mb-4"><SideTip label="שיחה חדשה" isDark={isDark}>
           <button
             onClick={() => { setConvKey((k) => k + 1); setIsPanelOpen(false); setIsHistoryOpen(false); setIsPromptsOpen(false); setHistCaseOnly(HAS_SCOPED_HISTORY); }}
