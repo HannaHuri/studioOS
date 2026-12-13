@@ -115,13 +115,16 @@ export function HelpModal({ anchor, onClose }: { anchor: HTMLElement | null; onC
         <WelcomeArt />
         <h2 style={{ marginTop: 24, fontSize: 20, fontWeight: 500, lineHeight: "28px" }}>ברוכים הבאים למערכת צ'אט המשפט</h2>
       </div>
-      <div className="overflow-y-auto" style={{ padding: "24px 24px 32px", fontSize: 14, lineHeight: "20px" }}>
+      {/* scrollbar on the right, light grey, no arrows — the product's docs-scroll (Hanna, 2026-12-13) */}
+      <div className="overflow-y-auto docs-scroll" dir="ltr" style={{ margin: "24px 8px 24px 0", padding: "0 16px 8px 24px", fontSize: 14, lineHeight: "20px" }}>
+        <div dir="rtl">
         {WELCOME.map((s, i) => (
           <div key={s.title} style={{ marginTop: i ? 20 : 0 }}>
             <div style={{ fontWeight: 600 }}>{s.title}</div>
             {s.lines.map((l) => <div key={l}>{s.bullets ? `- ${l}` : l}</div>)}
           </div>
         ))}
+        </div>
       </div>
     </Popup>
   );
@@ -160,7 +163,8 @@ export function ReleaseNotesModal({ anchor, onClose }: { anchor: HTMLElement | n
         עדכוני גרסה
         <span style={{ marginRight: 8, fontSize: 12 }}>· גרסה {APP_VERSION}</span>
       </div>
-      <div className="overflow-y-auto flex flex-col gap-3" style={{ padding: "12px 20px 20px", minHeight: 320 }}>
+      <div className="overflow-y-auto docs-scroll" dir="ltr" style={{ margin: "12px 8px 20px 0", padding: "0 12px 0 20px", minHeight: 320 }}>
+        <div dir="rtl" className="flex flex-col gap-3">
         {RELEASES.map((r) => {
           const isOpen = open.has(r.date);
           return (
@@ -193,6 +197,7 @@ export function ReleaseNotesModal({ anchor, onClose }: { anchor: HTMLElement | n
             </div>
           );
         })}
+        </div>
       </div>
     </Popup>
   );

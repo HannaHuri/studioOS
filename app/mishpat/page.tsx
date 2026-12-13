@@ -26,6 +26,8 @@ import { DetailedInline, putDetailedDraft, hasDetailedDraft, type DetailedHandle
 import { PromptTablePanel } from "./promptTable";
 import { CasePicker } from "./casePicker";
 import { SidebarBottom, SideTip } from "./sidebarBottom";
+import { FavQuestionsPanel } from "./favQuestions";
+import { Bookmark } from "lucide-react";
 import { Bot, GripHorizontal, GripVertical, Maximize2, MessageSquare, Star } from "lucide-react";
 import { usePathname } from "next/navigation";
 
@@ -3267,6 +3269,8 @@ export default function MishpatPage() {
       : g)));
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isExamplesOpen, setIsExamplesOpen] = useState(false);
+  // /v1 only: the product's "שאלות מועדפות" tab, shown under דוגמאות for dev (Hanna, 2026-12-13)
+  const [isFavQOpen, setIsFavQOpen] = useState(false);
   const [isDark, setIsDark] = useState(false);
   const [convKey, setConvKey] = useState(0);
   const [vw, setVw] = useState(1280);
@@ -3350,21 +3354,23 @@ export default function MishpatPage() {
     }
     prevNarrow.current = nowNarrow;
     // When both can't fit, keep only one open — and do NOT auto-restore when the window grows again.
-    if (vw < BOTH_MIN && isPanelOpen && (isHistoryOpen || isExamplesOpen || isPromptsOpen)) { setIsHistoryOpen(false); setIsExamplesOpen(false); setIsPromptsOpen(false); }
-  }, [vw, isPanelOpen, isHistoryOpen, isExamplesOpen, isPromptsOpen]);
+    if (vw < BOTH_MIN && isPanelOpen && (isHistoryOpen || isExamplesOpen || isPromptsOpen || isFavQOpen)) { setIsHistoryOpen(false); setIsExamplesOpen(false); setIsPromptsOpen(false); setIsFavQOpen(false); }
+  }, [vw, isPanelOpen, isHistoryOpen, isExamplesOpen, isPromptsOpen, isFavQOpen]);
 
   // Exclusive when there isn't room for both: opening one closes the other.
   // History and examples share the right-hand slot, so they always close each other.
   const toggleDocs = () =>
-    setIsPanelOpen((v) => { const nv = !v; if (nv && vw < BOTH_MIN) { setIsHistoryOpen(false); setIsExamplesOpen(false); setIsPromptsOpen(false); } return nv; });
+    setIsPanelOpen((v) => { const nv = !v; if (nv && vw < BOTH_MIN) { setIsHistoryOpen(false); setIsExamplesOpen(false); setIsPromptsOpen(false); setIsFavQOpen(false); } return nv; });
   const toggleHistory = () =>
-    setIsHistoryOpen((v) => { const nv = !v; if (nv) { setIsExamplesOpen(false); setIsPromptsOpen(false); if (vw < BOTH_MIN) setIsPanelOpen(false); } return nv; });
+    setIsHistoryOpen((v) => { const nv = !v; if (nv) { setIsExamplesOpen(false); setIsPromptsOpen(false); setIsFavQOpen(false); if (vw < BOTH_MIN) setIsPanelOpen(false); } return nv; });
   const toggleExamples = () =>
-    setIsExamplesOpen((v) => { const nv = !v; if (nv) { setIsHistoryOpen(false); setIsPromptsOpen(false); if (vw < BOTH_MIN) setIsPanelOpen(false); } return nv; });
+    setIsExamplesOpen((v) => { const nv = !v; if (nv) { setIsHistoryOpen(false); setIsPromptsOpen(false); setIsFavQOpen(false); if (vw < BOTH_MIN) setIsPanelOpen(false); } return nv; });
+  const toggleFavQ = () =>
+    setIsFavQOpen((v) => { const nv = !v; if (nv) { setIsHistoryOpen(false); setIsExamplesOpen(false); setIsPromptsOpen(false); if (vw < BOTH_MIN) setIsPanelOpen(false); } return nv; });
   const togglePrompts = () => {
     // the table always opens on its own, without an editor left over from last time
     setPromptPane(null); setLastPromptId(null); setPromptsFocus(false); setPromptPaneWide(false);
-    setIsPromptsOpen((v) => { const nv = !v; if (nv) { setIsHistoryOpen(false); setIsExamplesOpen(false); if (vw < BOTH_MIN) setIsPanelOpen(false); } return nv; });
+    setIsPromptsOpen((v) => { const nv = !v; if (nv) { setIsHistoryOpen(false); setIsExamplesOpen(false); setIsFavQOpen(false); if (vw < BOTH_MIN) setIsPanelOpen(false); } return nv; });
   };
 
   const saveExample = (ex: Example) => {
@@ -3447,6 +3453,8 @@ export default function MishpatPage() {
     // "favourites", which is only one part of what the panel holds
     { Icon: LibraryBig, label: "פרומפטים" },
     { Icon: Paperclip, label: "דוגמאות" },
+    // /v1: in the release it takes the library's place; here it sits under דוגמאות so dev sees both
+    ...(lite ? [{ Icon: Bookmark, label: "שאלות מועדפות" }] : []),
   ];
   const iconCol = isDark ? dk.textMuted : c.iconGray;
   const sidebarBg = isDark ? dk.surface : "white";
@@ -3683,6 +3691,13 @@ export default function MishpatPage() {
             </div>
           )}
 
+          {/* Favourite questions drawer (narrow, /v1) — same slot as history */}
+          {narrow && isFavQOpen && (
+            <div className="absolute top-0 bottom-0 right-0 z-40" style={{ width: "260px", maxWidth: "85%", backgroundColor: isDark ? dk.surface : "white" }}>
+              <FavQuestionsPanel isDark={isDark} onUse={(q) => insertPrompt(q)} />
+            </div>
+          )}
+
           {/* Examples drawer (narrow) — overlays from the right, same slot as history */}
           {narrow && isExamplesOpen && (
             <div className="absolute top-0 bottom-0 right-0 z-40" style={{ width: "300px", maxWidth: "85%", backgroundColor: isDark ? dk.surface : "white" }}>
@@ -3732,6 +3747,13 @@ export default function MishpatPage() {
         {!narrow && isHistoryOpen && (
           <div className="flex-shrink-0 transition-all duration-300" style={{ width: `${HISTORY_WIDTH}px`, boxShadow: "0px 1px 2px rgba(0,0,0,0.3),0px 1px 3px 1px rgba(0,0,0,0.15)" }}>
             <HistoryPanel isDark={isDark} caseOnly={histCaseOnly} onCaseOnly={setHistCaseOnly} data={histData} setData={setHistData} />
+          </div>
+        )}
+
+        {/* ── RIGHT: Favourite questions (/v1) — same slot as history (push mode only) ── */}
+        {!narrow && isFavQOpen && (
+          <div className="flex-shrink-0 transition-all duration-300" style={{ width: "260px", boxShadow: "0px 1px 2px rgba(0,0,0,0.3),0px 1px 3px 1px rgba(0,0,0,0.15)" }}>
+            <FavQuestionsPanel isDark={isDark} onUse={(q) => insertPrompt(q)} />
           </div>
         )}
 
@@ -3831,13 +3853,14 @@ export default function MishpatPage() {
               const isHist = label === "היסטוריה";
               const isEx = label === "דוגמאות";
               const isPr = label === "פרומפטים";
-              const active = (isHist && isHistoryOpen) || (isEx && isExamplesOpen) || (isPr && isPromptsOpen);
+              const isFq = label === "שאלות מועדפות";
+              const active = (isHist && isHistoryOpen) || (isEx && isExamplesOpen) || (isPr && isPromptsOpen) || (isFq && isFavQOpen);
               // Active is carried by the icon's colour alone: a filled square reads as a primary
               // action, which is what the + button above actually is — not what a toggle is.
               return (
                 <SideTip key={label} label={label} isDark={isDark}>
                 <button
-                  onClick={isHist ? toggleHistory : isEx ? toggleExamples : isPr ? togglePrompts : undefined}
+                  onClick={isHist ? toggleHistory : isEx ? toggleExamples : isPr ? togglePrompts : isFq ? toggleFavQ : undefined}
                   className="size-8 flex items-center justify-center rounded transition-colors hover:bg-black/5"
                   style={{ color: active ? c.primary : iconCol }}
                   aria-label={label}
