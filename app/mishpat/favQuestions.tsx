@@ -19,7 +19,7 @@ export function FavQuestionsPanel({ isDark, onUse }: { isDark: boolean; onUse: (
   const [items, setItems] = useState(START);
   const subCol = isDark ? dk.textMuted : c.textLight;
   return (
-    <div className="h-full flex flex-col" style={{ backgroundColor: isDark ? dk.surface : "white", fontFamily: FONT }} dir="rtl">
+    <div className="h-full flex flex-col" style={{ backgroundColor: isDark ? dk.surface : "white", fontFamily: FONT, borderLeft: `1px solid ${isDark ? dk.border : "#dcdee8"}` }} dir="rtl">
       <div className="px-[16px] pt-4 pb-3">
         <span className="text-[16px] leading-[1.25]" style={{ color: subCol }}>שאלות מועדפות</span>
       </div>
