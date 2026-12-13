@@ -12,7 +12,7 @@ import { c, dk, FONT } from "./theme";
 export const APP_VERSION = "2.9.2";
 export const MODEL_NAME = "gemini-3.5-flash";
 const MODELS = [MODEL_NAME];
-const MODEL_SHORT = "3.5-flash"; // what fits the 55px bar, as on the product chip today
+const MODEL_SHORT = "3.5-flash"; // what fits the bar, as on the product chip today
 const GUIDE_URL = "#"; // the full guide lives outside the prototype
 
 /* ── Tooltip that opens to the left of the bar (replaces the browser's own title tooltip) ── */
@@ -54,7 +54,7 @@ function Popup({ width, anchor, onClose, label, children }: { width: number; anc
         role="dialog" aria-label={label}
         className="absolute flex flex-col rounded-lg bg-white"
         style={{
-          right: 63, bottom, width, maxWidth: "calc(100vw - 80px)", maxHeight: `calc(100vh - ${bottom + 64}px)`,
+          right: 68, bottom, width, maxWidth: "calc(100vw - 80px)", maxHeight: `calc(100vh - ${bottom + 64}px)`,
           boxShadow: "0 4px 16px rgba(0,0,0,0.16), 0 0 0 1px rgba(0,0,0,0.04)",
           direction: "rtl", fontFamily: FONT, color: c.text,
         }}
@@ -215,12 +215,12 @@ export function SidebarBottom({ isDark, iconCol }: { isDark: boolean; iconCol: s
         </button>
       </SideTip>
       {/* model and version as short text, one "about the system" block under the "?" (as in /lab) */}
-      <div className="flex flex-col items-center" style={{ marginTop: 4, fontFamily: FONT, fontSize: 12, lineHeight: "16px", direction: "ltr" }}>
+      <div className="flex flex-col items-center" style={{ marginTop: 4, fontFamily: "Figtree, sans-serif", direction: "ltr" }}>
         <div className="relative">
           <SideTip label={MODEL_NAME} isDark={isDark}>
             <button
               onClick={() => setModelOpen((v) => !v)} aria-label={`מודל: ${MODEL_NAME}`} aria-haspopup="menu" aria-expanded={modelOpen}
-              className={textBtn} style={{ padding: "0 2px", color: modelOpen ? c.primary : isDark ? dk.textMuted : c.textLight }}
+              className={textBtn} style={{ padding: "0 4px", fontSize: 12, lineHeight: "16px", color: modelOpen ? c.primary : iconCol }}
             >
               {MODEL_SHORT}
             </button>
@@ -253,7 +253,7 @@ export function SidebarBottom({ isDark, iconCol }: { isDark: boolean; iconCol: s
         <SideTip label="עדכוני גרסה" isDark={isDark}>
           <button
             ref={notesRef} onClick={() => { setHelp(false); setNotes(true); }} aria-label={`גרסה ${APP_VERSION}, עדכוני גרסה`}
-            className={textBtn} style={{ padding: "0 4px", color: notes ? c.primary : iconCol, opacity: notes ? 1 : 0.7 }}
+            className={textBtn} style={{ padding: "0 4px", fontSize: 10, lineHeight: "16px", color: notes ? c.primary : isDark ? dk.textMuted : c.textLight }}
           >
             v{APP_VERSION}
           </button>
