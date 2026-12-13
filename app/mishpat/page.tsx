@@ -149,6 +149,25 @@ const initialDocs: CaseDocType[] = [
     { name: "חוות דעת אקטוארית", words: "3K", summary: "חישוב הפסדי ההשתכרות לעבר ולעתיד על בסיס הנכות הנטענת, בתוספת הפסדי פנסיה וזכויות סוציאליות." },
   ] },
 ];
+// More document types for the main version's documents panel only (Hanna, 2026-12-13): a long list
+// like the real system's. Kept out of initialDocs so the detailed question's picker stays as it was.
+const one = (name: string, count: string, item: string, summary: string): CaseDocType =>
+  ({ name, count, checked: true, items: [{ name: item, words: count, summary }] });
+const MORE_DOCS: CaseDocType[] = [
+  one("אחר (מהאתר)", "126.3K", "מסמכים שנקלטו מאתר בית המשפט", "מסמכים שונים שנקלטו לתיק דרך אתר בית המשפט ולא סווגו לסוג מסמך מוגדר."),
+  one("החלטה", "2.5K", "החלטה בבקשה לגילוי מסמכים", "החלטת בית המשפט המורה לנתבע לגלות את הרשומות הרפואיות המבוקשות בתוך 30 יום."),
+  one("ייפוי כוח", "523", "ייפוי כוח — ב\"כ התובע", "ייפוי כוח של התובע לבאי כוחו לייצגו בהליך ובכל הליך הנובע ממנו."),
+  one("כתב תשובה", "94.8K", "כתב תשובה מטעם התובע", "תשובת התובע לכתב ההגנה, ובה מענה לטענת האשם התורם ולטענת ההתיישנות."),
+  one("רשימת בקשות", "1.6K", "רשימת בקשות פתוחות", "ריכוז הבקשות שהוגשו בתיק וטרם ניתנה בהן החלטה, לפי מועד הגשתן."),
+  one("תגובה", "28.2K", "תגובת הנתבע לבקשה לגילוי מסמכים", "הנתבע מתנגד לגילוי חלק מהרשומות בטענה שאינן רלוונטיות ופוגעות בפרטיות צדדים שלישיים."),
+  one("תגובה/תשובה", "16.1K", "תשובת התובע לתגובת הנתבע", "התובע משיב לתגובת הנתבע ומבהיר מדוע הרשומות דרושות לבירור הקשר הסיבתי."),
+  one("הודעת עדכון", "1.1K", "הודעת עדכון מטעם הצדדים", "הודעה משותפת לבית המשפט על התקדמות הליך הגישור ובקשה לדחיית מועד ההוכחות."),
+  one("בקשה בתיק", "171.3K", "בקשה למינוי מומחה נוסף", "בקשת הנתבע למינוי מומחה נוסף בתחום האורתופדיה, לנוכח הסתירות בין חוות הדעת."),
+  one("סיכומים", "48.6K", "סיכומים מטעם התובע", "סיכומי התובע: ניתוח הראיות, הקשר הסיבתי ותחשיב הנזק לכל ראש נזק."),
+  one("מוצגים", "36.4K", "מוצגי התובע", "רשומות רפואיות, תלושי שכר וקבלות על הוצאות שצורפו כמוצגים מטעם התובע."),
+  one("פסק דין", "18.5K", "פסק דין חלקי", "פסק דין חלקי בשאלת האחריות, הקובע כי הנתבע התרשל וכי לתובע אשם תורם של 20%."),
+];
+const PANEL_DOCS: CaseDocType[] = [...initialDocs, ...MORE_DOCS];
 // The case's documents as the detailed question's picker offers them, with a page count
 // estimated from their length.
 const wordsOf = (w: string) => (w.endsWith("K") ? parseFloat(w) * 1000 : parseFloat(w));
@@ -210,7 +229,8 @@ function DocItemRow({ item, isDark }: { item: DocItem; isDark: boolean }) {
 }
 
 // ── Document panel (open) ──────────────────────────────────────────────────
-function DocumentPanelOpen({ isDark, docs, setDocs }: { isDark: boolean; docs: CaseDocType[]; setDocs: React.Dispatch<React.SetStateAction<CaseDocType[]>> }) {
+// lines: the main version separates the rows with a thin grey line (Hanna, 2026-12-13)
+function DocumentPanelOpen({ isDark, docs, setDocs, lines = false }: { isDark: boolean; docs: CaseDocType[]; setDocs: React.Dispatch<React.SetStateAction<CaseDocType[]>>; lines?: boolean }) {
   const [isCaseOpen, setIsCaseOpen] = useState(true);
   const [isAuto, setIsAuto] = useState(true);
   const [allChecked, setAllChecked] = useState(true);
@@ -236,6 +256,7 @@ function DocumentPanelOpen({ isDark, docs, setDocs }: { isDark: boolean; docs: C
   const borderCol = isDark ? dk.border : c.border;
   const titleCol = isDark ? dk.textMuted : c.textLight;
   const grayCol = isDark ? dk.textMuted : c.iconGray;
+  const lineCol = isDark ? dk.border : "#dcdee8";
 
   function toggleDoc(name: string) {
     setDocs((p) => p.map((d) => (d.name === name ? { ...d, checked: !d.checked } : d)));
@@ -361,12 +382,12 @@ function DocumentPanelOpen({ isDark, docs, setDocs }: { isDark: boolean; docs: C
               </div>
 
               {/* Type folders — expandable to inner documents */}
-              <div className="mt-1 flex flex-col gap-1.5" dir="rtl">
+              <div className={lines ? "flex flex-col" : "mt-1 flex flex-col gap-1.5"} dir="rtl">
                 {visibleDocs.map((doc) => {
                   const open = openType === doc.name || (q !== "" && doc.matchItems.length > 0);
                   return (
-                    <div key={doc.name} className="flex flex-col">
-                      <div className="flex items-center justify-between" style={{ paddingRight: "20px", paddingLeft: "20px" }}>
+                    <div key={doc.name} className="flex flex-col" style={lines ? { borderTop: `1px solid ${lineCol}`, margin: "0 12px", padding: "6px 0" } : undefined}>
+                      <div className="flex items-center justify-between" style={lines ? { paddingRight: "8px", paddingLeft: "8px" } : { paddingRight: "20px", paddingLeft: "20px" }}>
                         <div className="flex items-center gap-2 flex-shrink-0">
                           <span onClick={(e) => e.stopPropagation()}><CheckboxBlue checked={doc.checked} onToggle={() => toggleDoc(doc.name)} /></span>
                           <button onClick={() => setOpenType((o) => (o === doc.name ? null : doc.name))} className="text-[14px] whitespace-nowrap" style={{ color: c.textGray, fontFamily: "Noto Sans Hebrew, sans-serif" }}>{doc.name}</button>
@@ -3236,7 +3257,7 @@ export default function MishpatPage() {
   const lite = path.endsWith("/v1");
   const [isPanelOpen, setIsPanelOpen] = useState(false);     // documents
   // The case documents and their selection — held here so the selection survives closing the panel.
-  const [docs, setDocs] = useState(initialDocs);
+  const [docs, setDocs] = useState(() => (dev || lite ? initialDocs : PANEL_DOCS));
   const [histData, setHistData] = useState<HistGroup[]>(() => (lite ? HISTORY_GROUPS.map((g) => ({ ...g, items: g.items.map((i) => ({ ...i, detailed: false })) })) : HISTORY_GROUPS));
   // A finished check joins the conversations of היום, marked so it reads as a run, not a chat.
   const addProofToHistory = (title: string) =>
@@ -3517,7 +3538,7 @@ export default function MishpatPage() {
           style={{ width: isPanelOpen && !narrow ? "300px" : "40px", overflow: "visible", boxShadow: "0px 1px 2px rgba(0,0,0,0.3),0px 1px 3px 1px rgba(0,0,0,0.15)" }}
         >
           <div className="absolute inset-0 overflow-y-auto docs-scroll" style={{ overflowX: "visible" }}>
-            {isPanelOpen && !narrow ? <DocumentPanelOpen isDark={isDark} docs={docs} setDocs={setDocs} /> : <DocumentPanelClosed isDark={isDark} />}
+            {isPanelOpen && !narrow ? <DocumentPanelOpen isDark={isDark} docs={docs} setDocs={setDocs} lines={!dev && !lite} /> : <DocumentPanelClosed isDark={isDark} />}
           </div>
 
           {/* Toggle button */}
@@ -3631,7 +3652,7 @@ export default function MishpatPage() {
           {/* Documents drawer (narrow) — overlays from the left */}
           {narrow && isPanelOpen && (
             <div className="absolute top-0 bottom-0 left-0 z-40" style={{ width: "300px", maxWidth: "85%", backgroundColor: isDark ? dk.surface : "white" }}>
-              <div className="absolute inset-0 overflow-y-auto docs-scroll"><DocumentPanelOpen isDark={isDark} docs={docs} setDocs={setDocs} /></div>
+              <div className="absolute inset-0 overflow-y-auto docs-scroll"><DocumentPanelOpen isDark={isDark} docs={docs} setDocs={setDocs} lines={!dev && !lite} /></div>
               <button onClick={() => setIsPanelOpen(false)} className="absolute z-50 size-6 flex items-center justify-center rounded-full bg-white shadow" style={{ top: "8px", right: "8px", border: `1px solid ${c.border}` }} title="סגור">
                 <X size={14} style={{ color: c.iconGray }} />
               </button>
