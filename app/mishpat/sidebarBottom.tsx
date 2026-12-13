@@ -6,11 +6,12 @@
 // item (model switching may come back), the version stays as short text so it can be read at a glance.
 
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronUp, ExternalLink, HelpCircle, Sparkles, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Cpu, ExternalLink, HelpCircle, X } from "lucide-react";
 import { c, dk, FONT } from "./theme";
 
 export const APP_VERSION = "2.9.2";
 export const MODEL_NAME = "gemini-3.5-flash";
+const MODELS = [MODEL_NAME];
 const GUIDE_URL = "#"; // the full guide lives outside the prototype
 
 /* ── Tooltip that opens to the left of the bar (replaces the browser's own title tooltip) ── */
@@ -35,7 +36,8 @@ export function SideTip({ label, isDark, children }: { label: string; isDark?: b
   );
 }
 
-/* ── Popup frame shared by help and version: dimmed page, X top-left, Esc closes ── */
+/* ── Panel frame shared by help and version: opens to the left of the bar, against its bottom,
+   with no dimming (Hanna, 2026-12-13: one behaviour for both). X, Esc or a click outside closes. ── */
 function Popup({ width, onClose, label, children }: { width: number; onClose: () => void; label: string; children: ReactNode }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -43,11 +45,15 @@ function Popup({ width, onClose, label, children }: { width: number; onClose: ()
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center" style={{ backgroundColor: "rgba(0,0,0,0.4)" }} onClick={onClose}>
+    <div className="fixed inset-0 z-[200]" onClick={onClose}>
       <div
-        role="dialog" aria-modal="true" aria-label={label}
-        className="relative flex flex-col rounded-lg shadow-2xl bg-white"
-        style={{ width, maxWidth: "calc(100vw - 32px)", maxHeight: "88vh", direction: "rtl", fontFamily: FONT, color: c.text }}
+        role="dialog" aria-label={label}
+        className="absolute flex flex-col rounded-lg bg-white"
+        style={{
+          right: 63, bottom: 16, width, maxWidth: "calc(100vw - 80px)", maxHeight: "calc(100vh - 80px)",
+          boxShadow: "0 4px 16px rgba(0,0,0,0.16), 0 0 0 1px rgba(0,0,0,0.04)",
+          direction: "rtl", fontFamily: FONT, color: c.text,
+        }}
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -192,22 +198,52 @@ export function ReleaseNotesModal({ onClose }: { onClose: () => void }) {
 export function SidebarBottom({ isDark, iconCol }: { isDark: boolean; iconCol: string }) {
   const [help, setHelp] = useState(false);
   const [notes, setNotes] = useState(false);
+  const [modelOpen, setModelOpen] = useState(false);
   const hover = isDark ? "hover:bg-white/5" : "hover:bg-black/5";
   return (
     <div className="flex flex-col items-center gap-2">
       <SideTip label="מדריך ועזרה" isDark={isDark}>
-        <button onClick={() => setHelp(true)} aria-label="מדריך ועזרה" className={`size-8 flex items-center justify-center rounded transition-colors ${hover}`} style={{ color: help ? c.primary : iconCol }}>
+        <button onClick={() => { setNotes(false); setHelp(true); }} aria-label="מדריך ועזרה" className={`size-8 flex items-center justify-center rounded transition-colors ${hover}`} style={{ color: help ? c.primary : iconCol }}>
           <HelpCircle size={20} />
         </button>
       </SideTip>
-      <SideTip label={`מודל: ${MODEL_NAME}`} isDark={isDark}>
-        <button aria-label={`מודל: ${MODEL_NAME}`} className={`size-8 flex items-center justify-center rounded transition-colors cursor-default ${hover}`} style={{ color: iconCol }}>
-          <Sparkles size={20} />
-        </button>
-      </SideTip>
+      <div className="relative">
+        <SideTip label={`מודל: ${MODEL_NAME}`} isDark={isDark}>
+          <button
+            onClick={() => setModelOpen((v) => !v)} aria-label={`מודל: ${MODEL_NAME}`} aria-haspopup="menu" aria-expanded={modelOpen}
+            className={`size-8 flex items-center justify-center rounded transition-colors ${hover}`} style={{ color: modelOpen ? c.primary : iconCol }}
+          >
+            <Cpu size={20} />
+          </button>
+        </SideTip>
+        {modelOpen && (
+          <>
+            <div className="fixed inset-0 z-[190]" onClick={() => setModelOpen(false)} />
+            {/* a real picker even with one model: more models only add rows (Hanna, 2026-12-13) */}
+            <div
+              role="menu" aria-label="מודל"
+              className="absolute z-[200] rounded-lg bg-white"
+              style={{ right: 52, bottom: 0, width: 220, padding: 8, direction: "rtl", fontFamily: FONT, boxShadow: "0 4px 16px rgba(0,0,0,0.16), 0 0 0 1px rgba(0,0,0,0.04)" }}
+            >
+              <div style={{ padding: "4px 8px 8px", fontSize: 12, color: c.textLight }}>מודל</div>
+              {MODELS.map((m) => (
+                <button
+                  key={m} role="menuitemradio" aria-checked={m === MODEL_NAME}
+                  onClick={() => setModelOpen(false)}
+                  className="w-full h-8 flex items-center justify-between rounded hover:bg-[#f5f6f8] transition-colors"
+                  style={{ padding: "0 8px", fontSize: 14, color: c.text }}
+                >
+                  <span style={{ direction: "ltr" }}>{m}</span>
+                  {m === MODEL_NAME && <Check size={16} style={{ color: c.primary }} />}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
       <SideTip label="עדכוני גרסה" isDark={isDark}>
         <button
-          onClick={() => setNotes(true)} aria-label={`גרסה ${APP_VERSION}, עדכוני גרסה`}
+          onClick={() => { setHelp(false); setNotes(true); }} aria-label={`גרסה ${APP_VERSION}, עדכוני גרסה`}
           className={`h-6 flex items-center justify-center rounded transition-colors ${hover}`}
           style={{ padding: "0 4px", fontSize: 12, lineHeight: "16px", fontFamily: FONT, color: notes ? c.primary : iconCol, direction: "ltr" }}
         >
