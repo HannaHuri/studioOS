@@ -25,6 +25,7 @@ import { partsToText, type CaseDocOption, type PromptPart } from "./complexPromp
 import { DetailedInline, putDetailedDraft, hasDetailedDraft, type DetailedHandle } from "./detailedQuestion";
 import { PromptTablePanel } from "./promptTable";
 import { CasePicker } from "./casePicker";
+import { SidebarBottom, SideTip } from "./sidebarBottom";
 import { Bot, GripHorizontal, GripVertical, Maximize2, MessageSquare, Star } from "lucide-react";
 import { usePathname } from "next/navigation";
 
@@ -3447,11 +3448,6 @@ export default function MishpatPage() {
     { Icon: LibraryBig, label: "פרומפטים" },
     { Icon: Paperclip, label: "דוגמאות" },
   ];
-  const botIcons = [
-    { Icon: HelpCircle, label: "עזרה" },
-    { Icon: Globe, label: "רשת" },
-    { Icon: FileText, label: "דוחות" },
-  ];
   const iconCol = isDark ? dk.textMuted : c.iconGray;
   const sidebarBg = isDark ? dk.surface : "white";
 
@@ -3819,14 +3815,16 @@ export default function MishpatPage() {
 
         {/* ── Right icon bar ── */}
         <div className="w-[55px] flex-shrink-0 flex flex-col items-center pt-5 pb-4 border-l" style={{ borderColor: isDark ? dk.border : "#ebf3ff", backgroundColor: sidebarBg }}>
+          <div className="mb-4"><SideTip label="שיחה חדשה" isDark={isDark}>
           <button
             onClick={() => { setConvKey((k) => k + 1); setIsPanelOpen(false); setIsHistoryOpen(false); setIsPromptsOpen(false); setHistCaseOnly(HAS_SCOPED_HISTORY); }}
-            className="size-8 flex items-center justify-center rounded mb-4 hover:opacity-90 transition-opacity"
+            className="size-8 flex items-center justify-center rounded hover:opacity-90 transition-opacity"
             style={{ backgroundColor: c.primary, color: "white" }}
-            title="שיחה חדשה"
+            aria-label="שיחה חדשה"
           >
             <Plus size={16} />
           </button>
+          </SideTip></div>
           <div className="flex flex-col items-center gap-2">
             {topIcons.map(({ Icon, label }) => {
               const isHist = label === "היסטוריה";
@@ -3836,27 +3834,22 @@ export default function MishpatPage() {
               // Active is carried by the icon's colour alone: a filled square reads as a primary
               // action, which is what the + button above actually is — not what a toggle is.
               return (
+                <SideTip key={label} label={label} isDark={isDark}>
                 <button
-                  key={label}
                   onClick={isHist ? toggleHistory : isEx ? toggleExamples : isPr ? togglePrompts : undefined}
                   className="size-8 flex items-center justify-center rounded transition-colors hover:bg-black/5"
                   style={{ color: active ? c.primary : iconCol }}
-                  title={label}
+                  aria-label={label}
                 >
                   <Icon size={19} />
                 </button>
+                </SideTip>
               );
             })}
           </div>
           <div className="flex-1" />
           <div className="w-9 border-t mb-3" style={{ borderColor: isDark ? dk.border : c.border }} />
-          <div className="flex flex-col items-center gap-2">
-            {botIcons.map(({ Icon, label }) => (
-              <button key={label} className="size-8 flex items-center justify-center rounded hover:bg-black/5 transition-colors" style={{ color: iconCol }} title={label}>
-                <Icon size={19} />
-              </button>
-            ))}
-          </div>
+          <SidebarBottom isDark={isDark} iconCol={iconCol} />
         </div>
 
       </div>
