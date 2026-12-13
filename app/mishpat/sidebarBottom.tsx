@@ -5,7 +5,7 @@
 // bar into icons only, so here each one keeps its job but takes a 32px slot. The model stays its own
 // item (model switching may come back), the version stays as short text so it can be read at a glance.
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronUp, Cpu, ExternalLink, HelpCircle, X } from "lucide-react";
 import { c, dk, FONT } from "./theme";
 
@@ -38,7 +38,10 @@ export function SideTip({ label, isDark, children }: { label: string; isDark?: b
 
 /* ── Panel frame shared by help and version: opens to the left of the bar, against its bottom,
    with no dimming (Hanna, 2026-12-13: one behaviour for both). X, Esc or a click outside closes. ── */
-function Popup({ width, onClose, label, children }: { width: number; onClose: () => void; label: string; children: ReactNode }) {
+function Popup({ width, anchor, onClose, label, children }: { width: number; anchor: HTMLElement | null; onClose: () => void; label: string; children: ReactNode }) {
+  // its bottom lines up with the bottom of the item that opened it, so it opens next to it (Hanna, 2026-12-13)
+  const r = anchor?.getBoundingClientRect();
+  const bottom = r ? Math.max(16, window.innerHeight - r.bottom) : 16;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     document.addEventListener("keydown", onKey);
@@ -50,7 +53,7 @@ function Popup({ width, onClose, label, children }: { width: number; onClose: ()
         role="dialog" aria-label={label}
         className="absolute flex flex-col rounded-lg bg-white"
         style={{
-          right: 63, bottom: 16, width, maxWidth: "calc(100vw - 80px)", maxHeight: "calc(100vh - 80px)",
+          right: 63, bottom, width, maxWidth: "calc(100vw - 80px)", maxHeight: `calc(100vh - ${bottom + 64}px)`,
           boxShadow: "0 4px 16px rgba(0,0,0,0.16), 0 0 0 1px rgba(0,0,0,0.04)",
           direction: "rtl", fontFamily: FONT, color: c.text,
         }}
@@ -96,9 +99,9 @@ const WELCOME: { title: string; lines: string[]; bullets?: boolean }[] = [
   { title: "עצה ידידותית", lines: ["אל תנסו ״לאתגר״ את המערכת - היא תעבוד הכי טוב כשתעזרו לה להצליח. חשבו על זה כמו על עבודה עם מתמחה: ככל שההנחיות יהיו ברורות יותר, כך התוצאות יהיו טובות יותר."] },
 ];
 
-export function HelpModal({ onClose }: { onClose: () => void }) {
+export function HelpModal({ anchor, onClose }: { anchor: HTMLElement | null; onClose: () => void }) {
   return (
-    <Popup width={608} onClose={onClose} label="ברוכים הבאים למערכת צ'אט המשפט">
+    <Popup width={608} anchor={anchor} onClose={onClose} label="ברוכים הבאים למערכת צ'אט המשפט">
       <a
         href={GUIDE_URL} target="_blank" rel="noreferrer"
         className="absolute flex items-center gap-1 underline hover:opacity-80"
@@ -147,11 +150,11 @@ const RELEASES: { date: string; groups: { title: string; notes: Note[] }[] }[] =
   },
 ];
 
-export function ReleaseNotesModal({ onClose }: { onClose: () => void }) {
+export function ReleaseNotesModal({ anchor, onClose }: { anchor: HTMLElement | null; onClose: () => void }) {
   const [open, setOpen] = useState<Set<string>>(() => new Set([RELEASES[0].date]));
   const toggle = (d: string) => setOpen((s) => { const n = new Set(s); if (n.has(d)) n.delete(d); else n.add(d); return n; });
   return (
-    <Popup width={496} onClose={onClose} label="עדכוני גרסה">
+    <Popup width={496} anchor={anchor} onClose={onClose} label="עדכוני גרסה">
       <div style={{ padding: "16px 20px 0", fontSize: 14, color: c.textLight }}>
         עדכוני גרסה
         <span style={{ marginRight: 8, fontSize: 12 }}>· גרסה {APP_VERSION}</span>
@@ -197,13 +200,15 @@ export function ReleaseNotesModal({ onClose }: { onClose: () => void }) {
 /* ── The three items, under the bar's divider ── */
 export function SidebarBottom({ isDark, iconCol }: { isDark: boolean; iconCol: string }) {
   const [help, setHelp] = useState(false);
+  const helpRef = useRef<HTMLButtonElement>(null);
+  const notesRef = useRef<HTMLButtonElement>(null);
   const [notes, setNotes] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
   const hover = isDark ? "hover:bg-white/5" : "hover:bg-black/5";
   return (
     <div className="flex flex-col items-center gap-2">
       <SideTip label="מדריך ועזרה" isDark={isDark}>
-        <button onClick={() => { setNotes(false); setHelp(true); }} aria-label="מדריך ועזרה" className={`size-8 flex items-center justify-center rounded transition-colors ${hover}`} style={{ color: help ? c.primary : iconCol }}>
+        <button ref={helpRef} onClick={() => { setNotes(false); setHelp(true); }} aria-label="מדריך ועזרה" className={`size-8 flex items-center justify-center rounded transition-colors ${hover}`} style={{ color: help ? c.primary : iconCol }}>
           <HelpCircle size={20} />
         </button>
       </SideTip>
@@ -243,15 +248,15 @@ export function SidebarBottom({ isDark, iconCol }: { isDark: boolean; iconCol: s
       </div>
       <SideTip label="עדכוני גרסה" isDark={isDark}>
         <button
-          onClick={() => { setHelp(false); setNotes(true); }} aria-label={`גרסה ${APP_VERSION}, עדכוני גרסה`}
+          ref={notesRef} onClick={() => { setHelp(false); setNotes(true); }} aria-label={`גרסה ${APP_VERSION}, עדכוני גרסה`}
           className={`h-6 flex items-center justify-center rounded transition-colors ${hover}`}
           style={{ padding: "0 4px", fontSize: 12, lineHeight: "16px", fontFamily: FONT, color: notes ? c.primary : iconCol, direction: "ltr" }}
         >
           v{APP_VERSION}
         </button>
       </SideTip>
-      {help && <HelpModal onClose={() => setHelp(false)} />}
-      {notes && <ReleaseNotesModal onClose={() => setNotes(false)} />}
+      {help && <HelpModal anchor={helpRef.current} onClose={() => setHelp(false)} />}
+      {notes && <ReleaseNotesModal anchor={notesRef.current} onClose={() => setNotes(false)} />}
     </div>
   );
 }
