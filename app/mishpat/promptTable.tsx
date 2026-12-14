@@ -304,9 +304,10 @@ export function PromptTablePanel({
   const list = useMemo(() => {
     const out = prompts.filter((pr) => pass(pr, f, m));
     // the open case can't be matched to this classification, so the default order stands on its own:
-    // favorites, then rating, then case type A to ת with כללי first (which is all it is at launch,
-    // before there are ratings), then name. The case type header sorts the same way.
-    const ctKey = (pr: Prompt) => (pr.caseType === GENERAL ? "" : pr.caseType);
+    // favorites, then rating, then case type A to ת (which is all it is at launch, before there are
+    // ratings), then name. The case type header sorts the same way. כללי sorts by its letters like
+    // any other value (Hanna, 2026-12-14; it used to lead).
+    const ctKey = (pr: Prompt) => pr.caseType;
     const byCaseType = (a: Prompt, b: Prompt) => ctKey(a).localeCompare(ctKey(b), "he");
     const avg = (pr: Prompt) => (lite ? 0 : avgOf(pr));
     const cmp: Record<SortKey, (a: Prompt, b: Prompt) => number> = {
