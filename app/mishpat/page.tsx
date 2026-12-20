@@ -3994,7 +3994,7 @@ export default function MishpatPage() {
           isDark={isDark}
           title="להגדיר כפרומפט מערכת?"
           note={`הפרומפט ׳${adminSystem.name}׳ יוגדר כפרומפט מערכת לכלל המשתמשים, ושם המחבר יוסר ממנו.`}
-          confirmLabel="הגדרה"
+          confirmLabel="אישור"
           safe
           onConfirm={() => { makeSystem(adminSystem); setAdminSystem(null); }}
           onClose={() => setAdminSystem(null)}
