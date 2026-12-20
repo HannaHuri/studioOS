@@ -3542,8 +3542,8 @@ export default function MishpatPage() {
         <div
           className="relative flex-shrink-0 transition-all duration-300"
           style={{ width: isPanelOpen && !narrow ? "300px" : "40px", overflow: "visible", boxShadow: "0px 1px 2px rgba(0,0,0,0.3),0px 1px 3px 1px rgba(0,0,0,0.15)",
-            // main version: a thin grey line between the documents and the chat, the toggle sits on it (Hanna, 2026-12-13)
-            ...(dev || lite ? {} : { borderRight: `1px solid ${isDark ? dk.border : "#dcdee8"}` }) }}
+            // thin grey line between the documents and the chat, the toggle sits on it (Hanna, 2026-12-13; all versions since 2026-12-20)
+            borderRight: `1px solid ${isDark ? dk.border : "#dcdee8"}` }}
         >
           <div className="absolute inset-0 overflow-y-auto docs-scroll" style={{ overflowX: "visible" }}>
             {isPanelOpen && !narrow ? <DocumentPanelOpen isDark={isDark} docs={docs} setDocs={setDocs} /> : <DocumentPanelClosed isDark={isDark} />}
