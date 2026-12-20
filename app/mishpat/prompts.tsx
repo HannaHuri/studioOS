@@ -797,6 +797,8 @@ export function RowMenu({ items, isDark, openAt }: { items: MenuItem[]; isDark: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openAt?.n]);
   const line = isDark ? dk.border : "#eef2f7";
+  const tintBg = isDark ? dk.input : "#f4f6f9";
+  const tintLine = isDark ? dk.border : "#e6e9ef";
   return (
     <>
       <button
@@ -823,12 +825,12 @@ export function RowMenu({ items, isDark, openAt }: { items: MenuItem[]; isDark: 
             backgroundColor: isDark ? dk.surface : "white", border: `1px solid ${isDark ? dk.border : c.border}`, fontFamily: FONT,
           }}
         >
-          {items.map(({ label, Icon, act, danger, section }, i) => (
+          {items.map(({ label, Icon, act, danger, section, tinted }, i) => (
             <Fragment key={label}>
               {section && (
                 <div
                   className="px-3 pt-3 pb-1.5 text-[12px]"
-                  style={{ color: isDark ? dk.textMuted : c.textLight, borderTop: i ? `1px solid ${isDark ? dk.border : c.border}` : undefined }}
+                  style={{ color: isDark ? dk.textMuted : c.textLight, borderTop: i ? `1px solid ${isDark ? dk.border : c.border}` : undefined, backgroundColor: tinted ? tintBg : undefined }}
                 >
                   {section}
                 </div>
@@ -836,7 +838,7 @@ export function RowMenu({ items, isDark, openAt }: { items: MenuItem[]; isDark: 
               <button
                 onClick={(e) => { e.stopPropagation(); setAt(null); act(); }}
                 className="w-full flex items-center gap-2.5 px-3 py-2.5 text-[13px] hover:bg-black/5 transition-colors"
-                style={{ color: danger ? RED : isDark ? dk.text : c.text, borderTop: i && !section ? `1px solid ${line}` : undefined }}
+                style={{ color: danger ? RED : isDark ? dk.text : c.text, borderTop: i && !section ? `1px solid ${tinted ? tintLine : line}` : undefined, backgroundColor: tinted ? tintBg : undefined }}
               >
                 <Icon size={15} className="flex-none" />
                 <span className="flex-1 text-right">{label}</span>
@@ -1024,6 +1026,7 @@ export type MenuItem = {
   label: string; Icon: React.ComponentType<{ size?: number; className?: string }>; act: () => void;
   danger?: boolean;
   section?: string; // a grey heading, with a line above it, opens a group of items
+  tinted?: boolean; // on a grey background: the admin's actions on the whole library
 };
 // What an admin can do to any prompt in the library, for everyone (2026-12-20 meeting)
 export type AdminActions = { onSystem: (p: Prompt) => void; onEdit: (p: Prompt) => void; onDelete: (p: Prompt) => void };
@@ -1035,17 +1038,7 @@ export const menuFor = (
   onOpen?: (p: Prompt) => void, // the table's row click uses the prompt, so viewing it moves here
   onPin?: (id: string) => void,  // the table only: pinning to the top (Hanna, 2026-11-08)
   admin?: AdminActions,          // the table only, while an admin has "ניהול מאגר פרומפטים" on
-): MenuItem[] => admin ? [
-  // Managing the library is a different job from using it: the menu keeps viewing and using, and
-  // swaps the personal actions (favorite, pin, fork) for the library's own (2026-12-20 meeting).
-  ...(onOpen ? [{ label: "צפייה בפרומפט", Icon: Eye, act: () => onOpen(pr) }] : []),
-  { label: "שימוש בפרומפט", Icon: UseExampleIcon, act: () => onUse(pr) },
-  ...(pr.source !== "system"
-    ? [{ label: "הגדרה כפרומפט מערכת", Icon: BadgeCheck, act: () => admin.onSystem(pr), section: "ניהול המאגר" }]
-    : []),
-  { label: "עריכה", Icon: Pencil, act: () => admin.onEdit(pr), ...(pr.source === "system" ? { section: "ניהול המאגר" } : {}) },
-  { label: "מחיקה מהמאגר", Icon: Trash2, act: () => admin.onDelete(pr), danger: true },
-] : [
+): MenuItem[] => [
   ...(onOpen ? [{ label: "צפייה בפרומפט", Icon: Eye, act: () => onOpen(pr) }] : []),
   { label: "שימוש בפרומפט", Icon: UseExampleIcon, act: () => onUse(pr) },
   // The bookmark is the quick gesture; this is where the action is named. A mark that only
@@ -1057,6 +1050,15 @@ export const menuFor = (
   ...(pr.source === "mine" || pr.author === ME
     ? [{ label: pr.source === "mine" ? "מחיקה" : "הסרה משיתוף", Icon: Trash2, act: () => onDelete(pr), danger: true }]
     : []),
+  // An admin's actions reach everyone, so they sit apart on grey under their own heading (2026-12-20).
+  // A prompt of the admin's own already has its edit and delete above; only making it a system prompt is new.
+  ...(admin ? [
+    ...(pr.source !== "system" ? [{ label: "הפיכה לפרומפט מערכת", Icon: BadgeCheck, act: () => admin.onSystem(pr) }] : []),
+    ...(pr.source !== "mine" ? [
+      { label: "עריכה במאגר", Icon: Pencil, act: () => admin.onEdit(pr) },
+      { label: "מחיקה מהמאגר", Icon: Trash2, act: () => admin.onDelete(pr), danger: true },
+    ] : []),
+  ].map((x, i) => ({ ...x, tinted: true, ...(i === 0 ? { section: "ניהול המאגר" } : {}) })) : []),
 ];
 
 export function PromptLibrary({
@@ -1618,11 +1620,12 @@ export function PromptEditor({
         {/* only once they start editing — opening a prompt just to read it changes nothing */}
         {/* always, not only once editing starts: here the edit itself reaches everyone */}
         {mode === "admin" && (
+          // red: nothing was switched on to get here, so the warning has to carry the caution (Hanna, 2026-12-20)
           <div
             className="mx-6 mb-3 px-3 py-2 rounded-[4px] text-[12.5px] leading-relaxed flex items-start gap-2"
-            style={{ backgroundColor: isDark ? "#243354" : "#f0f5ff", color: isDark ? dk.text : c.darkBlue }}
+            style={{ backgroundColor: isDark ? "#4a1f28" : "#fdecef", color: isDark ? "#f5a3b0" : RED }}
           >
-            <Info size={14} className="flex-none" style={{ marginTop: "2px" }} />
+            <TriangleAlert size={14} className="flex-none" style={{ marginTop: "2px" }} />
             <span>עריכה במאגר: השינויים יופיעו אצל כל המשתמשים.</span>
           </div>
         )}

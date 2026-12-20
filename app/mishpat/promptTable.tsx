@@ -12,7 +12,7 @@
    ────────────────────────────────────────────────────────────────────────── */
 
 import { Fragment, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
-import { Bookmark, Pin, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, GripVertical, Maximize2, Minimize2, MoreVertical, Plus, Search, Shield, ShieldAlert, WandSparkles, X } from "lucide-react";
+import { Bookmark, Pin, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, GripVertical, Maximize2, Minimize2, MoreVertical, Plus, Search, ShieldAlert, WandSparkles, X } from "lucide-react";
 import { c, dk, FONT } from "./theme";
 import { Tick } from "./proofread";
 import {
@@ -112,7 +112,7 @@ function WrapIcon({ size = 18 }: { size?: number }) {
 }
 
 export function PromptTablePanel({
-  isDark, lite, prompts, width, isFocus, onToggleFocus, onClose, openId, lastId, onOpen, onNew, onUse, onFav, onPin, onEdit, onShare, onDelete, onMinWidth, admin, onExitAdmin,
+  isDark, lite, prompts, width, isFocus, onToggleFocus, onClose, openId, lastId, onOpen, onNew, onUse, onFav, onPin, onEdit, onShare, onDelete, onMinWidth, admin,
 }: {
   isDark: boolean; prompts: Prompt[]; width: number;
   lite?: boolean; // the reduced first version (/mishpat/v1): no ratings, no detailed prompts, search by content only
@@ -123,8 +123,7 @@ export function PromptTablePanel({
   onUse: (pr: Prompt) => void; onFav: (id: string) => void; onPin: (id: string) => void; onEdit: (pr: Prompt) => void;
   onShare: (pr: Prompt) => void; onDelete: (pr: Prompt) => void;
   onMinWidth?: (w: number) => void; // the narrowest the panel goes: every filter still in view
-  admin?: AdminActions;               // an admin has "ניהול מאגר פרומפטים" on: the row menu manages the library
-  onExitAdmin?: () => void;
+  admin?: AdminActions;               // the user is an admin: the row menu also manages the library
 }) {
   // Opens on what suits the open case — the job the narrow "מוצעים" panel did before the table
   // replaced it. One click on the chip takes it back to the whole מאגר.
@@ -601,16 +600,6 @@ export function PromptTablePanel({
             </div>
           </div>
         </>
-      )}
-      {/* While managing, a strip says so: every action in the row menu then reaches all users */}
-      {admin && (
-        <div className="h-8 px-3 flex items-center gap-2 text-[12.5px] flex-shrink-0" style={{ backgroundColor: isDark ? "#243354" : "#f0f5ff", color: isDark ? dk.text : c.darkBlue }}>
-          <Shield size={14} className="flex-none" style={{ color: c.primary }} />
-          <span className="flex-1 min-w-0 truncate">מצב ניהול מאגר · הפעולות בתפריט חלות על כל המשתמשים</span>
-          <button onClick={onExitAdmin} className="size-6 flex-none flex items-center justify-center rounded hover:bg-black/5 transition-colors" style={{ color: isDark ? dk.textMuted : c.iconGray }} title="יציאה ממצב ניהול">
-            <X size={14} />
-          </button>
-        </div>
       )}
       {/* Row A: search, then the window controls pinned to the far end — as on the documents table */}
       <div className="px-3 pt-3 pb-2.5 flex flex-col gap-2.5">

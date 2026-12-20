@@ -1980,9 +1980,7 @@ function ChatArea({ dev, lite, isDark, conversationKey, inUseName, onClearInUse,
 // Mock: set isAdmin = true to simulate an admin user (dev team: wire to real auth)
 const IS_ADMIN = true;
 
-function AppHeader({ isDark, onToggleDark, adminMode, onToggleAdmin }: {
-  isDark: boolean; onToggleDark: () => void; adminMode?: boolean; onToggleAdmin?: () => void;
-}) {
+function AppHeader({ isDark, onToggleDark }: { isDark: boolean; onToggleDark: () => void }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -2050,23 +2048,6 @@ function AppHeader({ isDark, onToggleDark, adminMode, onToggleAdmin }: {
                     <Shield size={14} style={{ color: c.primary }} />
                     ניהול מערכת
                   </a>
-                  {onToggleAdmin && (
-                    <button
-                      role="switch" aria-checked={!!adminMode}
-                      onClick={() => { onToggleAdmin(); setMenuOpen(false); }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 text-[14px] transition-colors whitespace-nowrap"
-                      style={{ color: isDark ? dk.text : c.text, direction: "rtl" }}
-                      onMouseEnter={e => (e.currentTarget.style.backgroundColor = isDark ? dk.border : c.hoverBg)}
-                      onMouseLeave={e => (e.currentTarget.style.backgroundColor = "transparent")}
-                    >
-                      <BookOpen size={14} style={{ color: c.primary }} />
-                      ניהול מאגר פרומפטים
-                      {/* the dark-mode switch's look, small: on = blue, knob to the left (RTL on) */}
-                      <span className="relative rounded-full flex-shrink-0 transition-colors mr-auto" style={{ width: 28, height: 16, backgroundColor: adminMode ? c.primary : (isDark ? "#334155" : c.border) }}>
-                        <span className="absolute top-[2px] left-[2px] size-[12px] rounded-full bg-white transition-transform" style={{ transform: adminMode ? "translateX(0)" : "translateX(12px)", boxShadow: "0 1px 2px rgba(0,0,0,0.2)" }} />
-                      </span>
-                    </button>
-                  )}
                 </>
               )}
             </div>
@@ -3313,9 +3294,8 @@ export default function MishpatPage() {
   const [promptEdit, setPromptEdit] = useState<{ initial: Partial<Prompt> | null; mode: "new" | "edit" | "fork" | "fromMessage" | "admin" } | null>(null);
   const [promptShare, setPromptShare] = useState<(Partial<Prompt> & { body: string }) | null>(null);
   const [promptDelete, setPromptDelete] = useState<Prompt | null>(null);
-  // An admin's "ניהול מאגר פרומפטים" (the user menu): the table's row menu then manages the library
-  // for everyone — system prompt, edit the original, delete with a confirmation (2026-12-20 meeting)
-  const [adminMode, setAdminMode] = useState(false);
+  // An admin manages the library for everyone from the table's row menu: system prompt, edit the
+  // original, delete with a confirmation (2026-12-20 meeting). No on/off switch: dev asked to keep it simple.
   const [adminDelete, setAdminDelete] = useState<Prompt | null>(null);
   // The prompts table (the documents screen's layout): a row opens its prompt in an editor to the
   // table's left, where the documents screen opens the PDF. `promptPane` is that editor.
@@ -3461,7 +3441,7 @@ export default function MishpatPage() {
     savePrompt(pr, share);
     setPromptPane((p) => ({ initial: pr, mode: p?.mode === "admin" ? "admin" : "edit" }));
   };
-  const adminActions = IS_ADMIN && adminMode ? {
+  const adminActions = IS_ADMIN ? {
     onSystem: (pr: Prompt) => {
       const before = pr;
       // a system prompt entirely: no author left on it (Hanna, 2026-12-20)
@@ -3582,11 +3562,7 @@ export default function MishpatPage() {
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden" style={{ backgroundColor: isDark ? dk.bg : "white" }}>
-      <AppHeader isDark={isDark} onToggleDark={() => setIsDark((v) => !v)} adminMode={adminMode} onToggleAdmin={() => {
-        // turning it on opens the table, where it acts
-        if (!adminMode && !isPromptsOpen) togglePrompts();
-        setAdminMode((v) => !v);
-      }} />
+      <AppHeader isDark={isDark} onToggleDark={() => setIsDark((v) => !v)} />
 
       <div ref={rowRef} className="absolute top-12 bottom-0 left-0 right-0 flex" dir="ltr">
         {/* ── LEFT: Documents — column that PUSHES the chat (push mode); a 40px rail launcher in drawer mode ── */}
@@ -3874,7 +3850,6 @@ export default function MishpatPage() {
               onDelete={(pr) => setPromptDelete(pr)}
               onMinWidth={setPromptsMin}
               admin={adminActions}
-              onExitAdmin={() => setAdminMode(false)}
             />
             {/* Resize handle on the left edge, the documents table's grip chip */}
             {!promptsFocus && (
