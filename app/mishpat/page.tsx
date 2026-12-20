@@ -3291,12 +3291,16 @@ export default function MishpatPage() {
   const [isPromptsOpen, setIsPromptsOpen] = useState(false);
   const [prompts, setPrompts] = useState<Prompt[]>(seedPrompts);
   const [libraryOpen, setLibraryOpen] = useState(false);
-  const [promptEdit, setPromptEdit] = useState<{ initial: Partial<Prompt> | null; mode: "new" | "edit" | "fork" | "fromMessage" } | null>(null);
+  const [promptEdit, setPromptEdit] = useState<{ initial: Partial<Prompt> | null; mode: "new" | "edit" | "fork" | "fromMessage" | "admin" } | null>(null);
   const [promptShare, setPromptShare] = useState<(Partial<Prompt> & { body: string }) | null>(null);
   const [promptDelete, setPromptDelete] = useState<Prompt | null>(null);
+  // An admin manages the library for everyone from the table's row menu: system prompt, edit the
+  // original, delete with a confirmation (2026-12-20 meeting). No on/off switch: dev asked to keep it simple.
+  const [adminDelete, setAdminDelete] = useState<Prompt | null>(null);
+  const [adminSystem, setAdminSystem] = useState<Prompt | null>(null); // waiting on its confirmation
   // The prompts table (the documents screen's layout): a row opens its prompt in an editor to the
   // table's left, where the documents screen opens the PDF. `promptPane` is that editor.
-  const [promptPane, setPromptPane] = useState<{ initial: Partial<Prompt> | null; mode: "new" | "edit" | "fork" } | null>(null);
+  const [promptPane, setPromptPane] = useState<{ initial: Partial<Prompt> | null; mode: "new" | "edit" | "fork" | "admin" } | null>(null);
   // the prompt last open in the editor: its row keeps a faint mark once the editor closes
   const [lastPromptId, setLastPromptId] = useState<string | null>(null);
   const paneId = promptPane?.initial?.id ?? null;
@@ -3433,7 +3437,26 @@ export default function MishpatPage() {
     const cur = prompts.find((x) => x.id === pr.id);
     if (cur) pr = { ...pr, uses: cur.uses, ratingSum: cur.ratingSum, ratingCount: cur.ratingCount, myRating: cur.myRating };
     savePrompt(pr, share);
-    setPromptPane({ initial: pr, mode: "edit" });
+    setPromptPane((p) => ({ initial: pr, mode: p?.mode === "admin" ? "admin" : "edit" }));
+  };
+  // only in the reduced version for now (Hanna, 2026-12-20)
+  const adminActions = IS_ADMIN && lite ? {
+    onSystem: (pr: Prompt) => setAdminSystem(pr),
+    onEdit: (pr: Prompt) => {
+      if (pr.source === "mine") { openPromptPane(pr); return; }
+      if (lite) { setPromptEdit({ initial: pr, mode: "admin" }); return; }
+      setPromptsFocus(false); setChatMin(true); setChatPos(null);
+      setPromptPane({ initial: pr, mode: "admin" });
+    },
+    onDelete: (pr: Prompt) => setAdminDelete(pr),
+  } : undefined;
+  // Confirmed first, then a toast, like deleting a prompt: no undo in the toast (Hanna, 2026-12-20)
+  const makeSystem = (pr: Prompt) => {
+    // a system prompt entirely: no author left on it
+    const sys = (x: Prompt): Prompt => ({ ...x, source: "system", author: null, authorRole: undefined });
+    setPrompts((prev) => prev.map((x) => (x.id === pr.id ? sys(x) : x)));
+    setPromptPane((p) => (p?.initial?.id === pr.id ? { ...p, initial: sys(p.initial as Prompt) } : p));
+    setToast("הפרומפט הוגדר כפרומפט מערכת");
   };
   const openPromptPane = (pr: Prompt) => {
     if (lite) { setPromptEdit({ initial: pr, mode: pr.source === "mine" ? "edit" : "fork" }); return; }
@@ -3822,6 +3845,7 @@ export default function MishpatPage() {
               onShare={(pr) => setPromptShare(pr)}
               onDelete={(pr) => setPromptDelete(pr)}
               onMinWidth={setPromptsMin}
+              admin={adminActions}
             />
             {/* Resize handle on the left edge, the documents table's grip chip */}
             {!promptsFocus && (
@@ -3963,6 +3987,32 @@ export default function MishpatPage() {
             setPromptDelete(null);
           }}
           onClose={() => setPromptDelete(null)}
+        />
+      )}
+      {adminSystem && (
+        <PromptConfirm
+          isDark={isDark}
+          title="להגדיר כפרומפט מערכת?"
+          note={`הפרומפט ׳${adminSystem.name}׳ יוגדר כפרומפט מערכת לכלל המשתמשים, ושם המחבר יוסר ממנו.`}
+          confirmLabel="הגדרה"
+          safe
+          onConfirm={() => { makeSystem(adminSystem); setAdminSystem(null); }}
+          onClose={() => setAdminSystem(null)}
+        />
+      )}
+      {adminDelete && (
+        <PromptConfirm
+          isDark={isDark}
+          title="למחוק את הפרומפט מהמאגר?"
+          note={`הפרומפט ׳${adminDelete.name}׳ יימחק לכל המשתמשים, גם אצל מי ששמר אותו במועדפים. אי אפשר לבטל את הפעולה.`}
+          confirmLabel="מחיקה"
+          onConfirm={() => {
+            setPrompts((prev) => prev.filter((x) => x.id !== adminDelete.id));
+            setPromptPane((p) => (p?.initial?.id === adminDelete.id ? null : p));
+            setToast("הפרומפט נמחק מהמאגר");
+            setAdminDelete(null);
+          }}
+          onClose={() => setAdminDelete(null)}
         />
       )}
       {toast && (

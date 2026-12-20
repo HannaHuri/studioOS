@@ -19,7 +19,7 @@ import {
   ANY, GENERAL, CASE_TYPES, MATTERS_BY, STAGES, COURTS,
   MultiDropdown, FavMark, RowMenu, SourceMark, SourceNameMark, menuFor, matches, srcName, authorName, authorFull, avgOf,
   saved, EMPTY_FILTERS, SOURCE_OPTS, SOURCE_RANK, dateOf, byDate,
-  type Prompt, type Filters, type SortKey,
+  type Prompt, type AdminActions, type Filters, type SortKey,
 } from "./prompts";
 
 // The data columns the user can show, hide and reorder. The saved mark, the name and the two
@@ -112,7 +112,7 @@ function WrapIcon({ size = 18 }: { size?: number }) {
 }
 
 export function PromptTablePanel({
-  isDark, lite, prompts, width, isFocus, onToggleFocus, onClose, openId, lastId, onOpen, onNew, onUse, onFav, onPin, onEdit, onShare, onDelete, onMinWidth,
+  isDark, lite, prompts, width, isFocus, onToggleFocus, onClose, openId, lastId, onOpen, onNew, onUse, onFav, onPin, onEdit, onShare, onDelete, onMinWidth, admin,
 }: {
   isDark: boolean; prompts: Prompt[]; width: number;
   lite?: boolean; // the reduced first version (/mishpat/v1): no ratings, no detailed prompts, search by content only
@@ -123,6 +123,7 @@ export function PromptTablePanel({
   onUse: (pr: Prompt) => void; onFav: (id: string) => void; onPin: (id: string) => void; onEdit: (pr: Prompt) => void;
   onShare: (pr: Prompt) => void; onDelete: (pr: Prompt) => void;
   onMinWidth?: (w: number) => void; // the narrowest the panel goes: every filter still in view
+  admin?: AdminActions;               // the user is an admin: the row menu also manages the library
 }) {
   // Opens on what suits the open case — the job the narrow "מוצעים" panel did before the table
   // replaced it. One click on the chip takes it back to the whole מאגר.
@@ -768,7 +769,7 @@ export function PromptTablePanel({
                 </div>}
                 {/* a click on the row puts the prompt in the chat; viewing and editing are in the ⋯ menu */}
                 <div className="self-stretch sticky left-0 flex items-center justify-center" style={{ backgroundColor: "inherit" }}>
-                  <RowMenu isDark={isDark} items={menuFor(pr, onUse, onEdit, onShare, onDelete, onFav, onOpen, onPin)} openAt={ctxMenu?.id === pr.id ? ctxMenu : null} />
+                  <RowMenu isDark={isDark} items={menuFor(pr, onUse, onEdit, onShare, onDelete, onFav, onOpen, onPin, admin)} openAt={ctxMenu?.id === pr.id ? ctxMenu : null} />
                 </div>
               </div>
             );

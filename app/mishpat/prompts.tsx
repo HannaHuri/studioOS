@@ -17,7 +17,7 @@
    ────────────────────────────────────────────────────────────────────────── */
 
 import { useReveal } from "./reveal";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   Bookmark, Check, ChevronDown, Eye, Pin, PinOff, Info, MoreHorizontal, Pencil, Plus, Save, Search,
@@ -768,7 +768,7 @@ export function FavMark({ on, onToggle, isDark, quiet, small, faint }: { on: boo
 
 // ── Row menu (⋮) — fixed position so it isn't clipped by a scroll container ──
 const MENU_W = 176;
-export function RowMenu({ items, isDark, openAt }: { items: { label: string; Icon: React.ComponentType<{ size?: number; className?: string }>; act: () => void; danger?: boolean }[]; isDark: boolean; openAt?: { x: number; y: number; n: number } | null }) {
+export function RowMenu({ items, isDark, openAt }: { items: MenuItem[]; isDark: boolean; openAt?: { x: number; y: number; n: number } | null }) {
   // opens leftward from the button; a button too near the window's left edge (the full-width
   // table) opens it rightward instead, so it isn't cut off
   const [at, setAt] = useState<{ top: number; right?: number; left?: number } | null>(null);
@@ -791,12 +791,14 @@ export function RowMenu({ items, isDark, openAt }: { items: { label: string; Ico
   // the ⋯ is far from where the eye is); it opens leftward, and up or rightward near the window's edges
   useEffect(() => {
     if (!openAt) return;
-    const h = items.length * 41 + 2;
+    const h = items.length * 41 + items.filter((x) => x.section).length * 30 + 2;
     const top = Math.max(8, Math.min(openAt.y, window.innerHeight - h - 8));
     setAt(openAt.x - MENU_W < 8 ? { top, left: openAt.x } : { top, right: window.innerWidth - openAt.x });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openAt?.n]);
   const line = isDark ? dk.border : "#eef2f7";
+  const tintBg = isDark ? dk.input : "#f4f6f9";
+  const tintLine = isDark ? dk.border : "#e6e9ef";
   return (
     <>
       <button
@@ -823,16 +825,25 @@ export function RowMenu({ items, isDark, openAt }: { items: { label: string; Ico
             backgroundColor: isDark ? dk.surface : "white", border: `1px solid ${isDark ? dk.border : c.border}`, fontFamily: FONT,
           }}
         >
-          {items.map(({ label, Icon, act, danger }, i) => (
-            <button
-              key={label}
-              onClick={(e) => { e.stopPropagation(); setAt(null); act(); }}
-              className="w-full flex items-center gap-2.5 px-3 py-2.5 text-[13px] hover:bg-black/5 transition-colors"
-              style={{ color: danger ? RED : isDark ? dk.text : c.text, borderTop: i ? `1px solid ${line}` : undefined }}
-            >
-              <Icon size={15} className="flex-none" />
-              <span className="flex-1 text-right">{label}</span>
-            </button>
+          {items.map(({ label, Icon, act, danger, section, tinted }, i) => (
+            <Fragment key={label}>
+              {section && (
+                <div
+                  className="px-3 pt-3 pb-1.5 text-[12px]"
+                  style={{ color: isDark ? dk.textMuted : c.textLight, borderTop: i ? `1px solid ${isDark ? dk.border : c.border}` : undefined, backgroundColor: tinted ? tintBg : undefined }}
+                >
+                  {section}
+                </div>
+              )}
+              <button
+                onClick={(e) => { e.stopPropagation(); setAt(null); act(); }}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 text-[13px] hover:bg-black/5 transition-colors"
+                style={{ color: danger ? RED : isDark ? dk.text : c.text, borderTop: i && !section ? `1px solid ${tinted ? tintLine : line}` : undefined, backgroundColor: tinted ? tintBg : undefined }}
+              >
+                <Icon size={15} className="flex-none" />
+                <span className="flex-1 text-right">{label}</span>
+              </button>
+            </Fragment>
           ))}
         </div>,
         document.body,
@@ -1011,13 +1022,23 @@ export const authorFull = (pr: Prompt) => {
 export const avgOf = (pr: Prompt) => (pr.ratingCount ? pr.ratingSum / pr.ratingCount : 0);
 
 // One menu, used by both the panel and the table, so the two never drift apart.
+export type MenuItem = {
+  label: string; Icon: React.ComponentType<{ size?: number; className?: string }>; act: () => void;
+  danger?: boolean;
+  section?: string; // a grey heading, with a line above it, opens a group of items
+  tinted?: boolean; // on a grey background: the admin's actions on the whole library
+};
+// What an admin can do to any prompt in the library, for everyone (2026-12-20 meeting)
+export type AdminActions = { onSystem: (p: Prompt) => void; onEdit: (p: Prompt) => void; onDelete: (p: Prompt) => void };
+
 export const menuFor = (
   pr: Prompt,
   onUse: (p: Prompt) => void, onEdit: (p: Prompt) => void, onShare: (p: Prompt) => void, onDelete: (p: Prompt) => void,
   onFav: (id: string) => void,
   onOpen?: (p: Prompt) => void, // the table's row click uses the prompt, so viewing it moves here
   onPin?: (id: string) => void,  // the table only: pinning to the top (Hanna, 2026-11-08)
-) => [
+  admin?: AdminActions,          // the table only, while an admin has "ניהול מאגר פרומפטים" on
+): MenuItem[] => [
   ...(onOpen ? [{ label: "צפייה בפרומפט", Icon: Eye, act: () => onOpen(pr) }] : []),
   { label: "שימוש בפרומפט", Icon: UseExampleIcon, act: () => onUse(pr) },
   // The bookmark is the quick gesture; this is where the action is named. A mark that only
@@ -1029,6 +1050,15 @@ export const menuFor = (
   ...(pr.source === "mine" || pr.author === ME
     ? [{ label: pr.source === "mine" ? "מחיקה" : "הסרה משיתוף", Icon: Trash2, act: () => onDelete(pr), danger: true }]
     : []),
+  // An admin's actions reach everyone, so they sit apart on grey under their own heading (2026-12-20).
+  // A prompt of the admin's own already has its edit and delete above; only making it a system prompt is new.
+  ...(admin ? [
+    ...(pr.source !== "system" ? [{ label: "הגדרה כפרומפט מערכת", Icon: BadgeCheck, act: () => admin.onSystem(pr) }] : []),
+    ...(pr.source !== "mine" ? [
+      { label: "עריכה", Icon: Pencil, act: () => admin.onEdit(pr) },
+      { label: "מחיקה", Icon: Trash2, act: () => admin.onDelete(pr), danger: true },
+    ] : []),
+  ].map((x, i) => ({ ...x, tinted: true, ...(i === 0 ? { section: "ניהול המאגר" } : {}) })) : []),
 ];
 
 export function PromptLibrary({
@@ -1346,7 +1376,8 @@ export function PromptEditor({
   isDark: boolean;
   lite?: boolean; // the reduced first version (/mishpat/v1): basic prompts only, case details stay as written
   initial: Partial<Prompt> | null;
-  mode: "new" | "edit" | "fork" | "fromMessage";
+  // admin: an admin edits the library's own copy, for everyone; it stays system / shared as it was
+  mode: "new" | "edit" | "fork" | "fromMessage" | "admin";
   onSave: (pr: Prompt, share?: { anon: boolean }) => void;
   onClose: () => void;
   // pane: drawn in the page beside the prompts table (where the documents screen opens a PDF)
@@ -1470,7 +1501,8 @@ export function PromptEditor({
   const subCol = isDark ? dk.textMuted : c.textLight;
   const line = isDark ? dk.border : c.inputBorder;
 
-  const title = parts ? (mode === "new" ? "פרומפט מפורט חדש" : mode === "fork" ? "עריכה ושמירה כפרומפט מפורט שלי" : "עריכת פרומפט מפורט")
+  const title = mode === "admin" ? (initial?.source === "system" ? "עריכת פרומפט מערכת" : "עריכת פרומפט משותף")
+    : parts ? (mode === "new" ? "פרומפט מפורט חדש" : mode === "fork" ? "עריכה ושמירה כפרומפט מפורט שלי" : "עריכת פרומפט מפורט")
     : mode === "edit" ? "עריכת פרומפט"
     : mode === "fork" ? "עריכה ושמירה כפרומפט שלי"
     : mode === "fromMessage" ? "שמירת השאלה כפרומפט"
@@ -1484,7 +1516,7 @@ export function PromptEditor({
 
   const save = () => {
     if (!name.trim() || (parts ? parts.some(partIncomplete) : !body.trim())) { setAttempted(true); return; }
-    const keep = mode === "edit" ? initial as Prompt : null;
+    const keep = mode === "edit" || mode === "admin" ? initial as Prompt : null;
     onSave({
       ...(keep ?? {
         id: uid(), source: "mine", author: null, fav: true, uses: 0,
@@ -1497,10 +1529,10 @@ export function PromptEditor({
       parts: cleanParts,
       guidelines: cleanParts && guidelines.trim() ? guidelines.trim() : undefined,
       userNotes: share && userNotes.trim() ? userNotes.trim() : keep?.userNotes,
-      source: "mine",
+      source: mode === "admin" ? (initial as Prompt).source : "mine",
       // Saving a question that was sent came from pressing a star, so it lands starred; a new
       // prompt follows its own "שמירה במועדפים" tick; forking someone else's does not star it.
-      fav: favNew,
+      fav: mode === "admin" ? !!initial?.fav : favNew,
     }, share ? { anon } : undefined);
   };
 
@@ -1586,6 +1618,17 @@ export function PromptEditor({
         )}
 
         {/* only once they start editing — opening a prompt just to read it changes nothing */}
+        {/* always, not only once editing starts: here the edit itself reaches everyone */}
+        {mode === "admin" && (
+          // red: nothing was switched on to get here, so the warning has to carry the caution (Hanna, 2026-12-20)
+          <div
+            className="mx-6 mb-3 px-3 py-2 rounded-[4px] text-[12.5px] leading-relaxed flex items-start gap-2"
+            style={{ backgroundColor: isDark ? "#4a1f28" : "#fdecef", color: isDark ? "#f5a3b0" : RED }}
+          >
+            <TriangleAlert size={14} className="flex-none" style={{ marginTop: "2px" }} />
+            <span>השינויים יופיעו אצל כל המשתמשים.</span>
+          </div>
+        )}
         {mode === "fork" && !untouched && (
           <div
             className="mx-6 mb-3 px-3 py-2 rounded-[4px] text-[12.5px] leading-relaxed flex items-start gap-2"
@@ -1659,8 +1702,9 @@ export function PromptEditor({
             matter={matter} setMatter={setMatter} stage={stage} setStage={setStage} isDark={isDark}
           />
 
-          {/* saving a question from the chat no longer has to mean a favorite (2026-11-08) */}
-          {(
+          {/* saving a question from the chat no longer has to mean a favorite (2026-11-08).
+              Not in admin editing: a favorite is personal, and the library's copy is shared already. */}
+          {mode !== "admin" && (
             <button onClick={() => setFavNew((v) => !v)} className="flex items-center gap-2 mt-8 text-[13px]" style={{ color: textCol }}>
               {/* the table's own bookmark instead of a checkbox: filled grey = saved (Hanna, 2026-12-09) */}
               <span className="size-[16px] flex-none flex items-center justify-center">
@@ -1670,7 +1714,7 @@ export function PromptEditor({
               פרומפט מועדף
             </button>
           )}
-          <button onClick={toggleShare} className={`flex items-center gap-2 mt-3 text-[13px]`} style={{ color: textCol }}>
+          {mode !== "admin" && <button onClick={toggleShare} className={`flex items-center gap-2 mt-3 text-[13px]`} style={{ color: textCol }}>
             <span
               className="size-[16px] flex-none flex items-center justify-center rounded-[3px]"
               style={{ border: `1px solid ${share ? c.primary : isDark ? dk.border : c.border}`, backgroundColor: share ? c.primary : "transparent" }}
@@ -1678,7 +1722,7 @@ export function PromptEditor({
               {share && <Check size={12} style={{ color: "white" }} />}
             </span>
             שיתוף עם כל המשתמשים
-          </button>
+          </button>}
 
           {share && (
             <div ref={shareRef} className="mt-2 px-3 py-2.5 rounded-[4px]" style={{ backgroundColor: isDark ? "#243354" : "#f0f5ff" }}>

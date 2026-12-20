@@ -7,7 +7,7 @@ import { c, CURRENT_ADMIN } from "./ui";
 // ── Logo ──────────────────────────────────────────────────────────────────────
 function Logo() {
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src="/studioOS/logo.png" alt="לוגו" className="h-[30px] w-auto" />;
+  return <img src="/studioOS/logo.png" alt="לוגו" className="h-[23px] w-auto" />;
 }
 
 // ── Sidebar nav config ────────────────────────────────────────────────────────
@@ -34,12 +34,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       {/* ── Header ── */}
       <header
         dir="ltr"
-        className="h-16 flex items-center justify-between px-8 sticky top-0 z-30 flex-shrink-0"
+        className="h-12 flex items-center justify-between px-8 sticky top-0 z-30 flex-shrink-0"
         style={{ backgroundColor: c.headerBg, borderBottom: `1px solid ${c.border}` }}
       >
         <div className="flex items-center gap-3">
           <div
-            className="size-8 rounded-full flex items-center justify-center text-white text-[14px] flex-shrink-0 select-none"
+            className="size-7 rounded-full flex items-center justify-center text-white text-[13px] flex-shrink-0 select-none"
             style={{ backgroundColor: "#6b7ea8", fontFamily: "Figtree, sans-serif" }}
           >
             {CURRENT_ADMIN.initials}
@@ -57,8 +57,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         >
           <Logo />
           <span
-            className="font-medium text-[20px] whitespace-nowrap"
-            style={{ color: c.darkBlue, fontFamily: "Rubik, sans-serif", lineHeight: 1 }}
+            className="font-medium text-[16px] whitespace-nowrap"
+            style={{ color: c.darkBlue, fontFamily: "Noto Sans Hebrew, sans-serif", lineHeight: 1 }}
           >
             נט המשפט
           </span>
@@ -71,8 +71,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <nav
           className="w-[220px] flex-shrink-0 py-4 px-3 sticky self-start"
           style={{
-            top: "64px",
-            height: "calc(100vh - 64px)",
+            top: "48px",
+            height: "calc(100vh - 48px)",
             backgroundColor: "white",
             borderInlineStart: `1px solid ${c.border}`,
           }}
