@@ -3978,7 +3978,7 @@ export default function MishpatPage() {
           title={promptDelete.source === "shared" ? "הסרת הפרומפט מהמאגר המשותף" : "מחיקת הפרומפט"}
           note={promptDelete.source === "shared"
             ? "הפרומפט יפסיק להופיע לשאר המשתמשים. מי שכבר שמר אותו אצלו — העותק שלו נשאר, כי הוא כבר שלו."
-            : "הפרומפט יימחק מהמועדפים שלך. פרומפטים שמקורם במערכת או במשתמשים אחרים נשארים במאגר."}
+            : "הפרומפט יימחק מהמאגר שלך. אם שיתפת אותו, העותק המשותף נשאר במאגר."}
           confirmLabel={promptDelete.source === "shared" ? "הסרה משיתוף" : "מחיקה"}
           onConfirm={() => {
             setPrompts((prev) => prev.filter((x) => x.id !== promptDelete.id));
