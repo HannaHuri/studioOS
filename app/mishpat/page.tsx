@@ -1980,7 +1980,9 @@ function ChatArea({ dev, lite, isDark, conversationKey, inUseName, onClearInUse,
 // Mock: set isAdmin = true to simulate an admin user (dev team: wire to real auth)
 const IS_ADMIN = true;
 
-function AppHeader({ isDark, onToggleDark }: { isDark: boolean; onToggleDark: () => void }) {
+function AppHeader({ isDark, onToggleDark, adminMode, onToggleAdmin }: {
+  isDark: boolean; onToggleDark: () => void; adminMode?: boolean; onToggleAdmin?: () => void;
+}) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -2048,6 +2050,23 @@ function AppHeader({ isDark, onToggleDark }: { isDark: boolean; onToggleDark: ()
                     <Shield size={14} style={{ color: c.primary }} />
                     ניהול מערכת
                   </a>
+                  {onToggleAdmin && (
+                    <button
+                      role="switch" aria-checked={!!adminMode}
+                      onClick={() => { onToggleAdmin(); setMenuOpen(false); }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 text-[14px] transition-colors whitespace-nowrap"
+                      style={{ color: isDark ? dk.text : c.text, direction: "rtl" }}
+                      onMouseEnter={e => (e.currentTarget.style.backgroundColor = isDark ? dk.border : c.hoverBg)}
+                      onMouseLeave={e => (e.currentTarget.style.backgroundColor = "transparent")}
+                    >
+                      <BookOpen size={14} style={{ color: c.primary }} />
+                      ניהול מאגר פרומפטים
+                      {/* the dark-mode switch's look, small: on = blue, knob to the left (RTL on) */}
+                      <span className="relative rounded-full flex-shrink-0 transition-colors mr-auto" style={{ width: 28, height: 16, backgroundColor: adminMode ? c.primary : (isDark ? "#334155" : c.border) }}>
+                        <span className="absolute top-[2px] left-[2px] size-[12px] rounded-full bg-white transition-transform" style={{ transform: adminMode ? "translateX(0)" : "translateX(12px)", boxShadow: "0 1px 2px rgba(0,0,0,0.2)" }} />
+                      </span>
+                    </button>
+                  )}
                 </>
               )}
             </div>
@@ -3291,12 +3310,16 @@ export default function MishpatPage() {
   const [isPromptsOpen, setIsPromptsOpen] = useState(false);
   const [prompts, setPrompts] = useState<Prompt[]>(seedPrompts);
   const [libraryOpen, setLibraryOpen] = useState(false);
-  const [promptEdit, setPromptEdit] = useState<{ initial: Partial<Prompt> | null; mode: "new" | "edit" | "fork" | "fromMessage" } | null>(null);
+  const [promptEdit, setPromptEdit] = useState<{ initial: Partial<Prompt> | null; mode: "new" | "edit" | "fork" | "fromMessage" | "admin" } | null>(null);
   const [promptShare, setPromptShare] = useState<(Partial<Prompt> & { body: string }) | null>(null);
   const [promptDelete, setPromptDelete] = useState<Prompt | null>(null);
+  // An admin's "ניהול מאגר פרומפטים" (the user menu): the table's row menu then manages the library
+  // for everyone — system prompt, edit the original, delete with a confirmation (2026-12-20 meeting)
+  const [adminMode, setAdminMode] = useState(false);
+  const [adminDelete, setAdminDelete] = useState<Prompt | null>(null);
   // The prompts table (the documents screen's layout): a row opens its prompt in an editor to the
   // table's left, where the documents screen opens the PDF. `promptPane` is that editor.
-  const [promptPane, setPromptPane] = useState<{ initial: Partial<Prompt> | null; mode: "new" | "edit" | "fork" } | null>(null);
+  const [promptPane, setPromptPane] = useState<{ initial: Partial<Prompt> | null; mode: "new" | "edit" | "fork" | "admin" } | null>(null);
   // the prompt last open in the editor: its row keeps a faint mark once the editor closes
   const [lastPromptId, setLastPromptId] = useState<string | null>(null);
   const paneId = promptPane?.initial?.id ?? null;
@@ -3324,11 +3347,14 @@ export default function MishpatPage() {
   // rather than as lifted state — the chat keeps owning what the user has typed.
   const [insert, setInsert] = useState<{ text: string; n: number; promptId?: string; userNotes?: string }>({ text: "", n: 0 });
   const [toast, setToast] = useState("");
+  // a "ביטול" in the toast, for the toast it was given with only
+  const [toastUndo, setToastUndo] = useState<{ text: string; act: () => void } | null>(null);
+  const undo = toastUndo && toastUndo.text === toast ? toastUndo.act : null;
   useEffect(() => {
     if (!toast) return;
-    const id = setTimeout(() => setToast(""), 2200);
+    const id = setTimeout(() => setToast(""), undo ? 5000 : 2200); // time to reach the undo
     return () => clearTimeout(id);
-  }, [toast]);
+  }, [toast, undo]);
 
   // Responsive breakpoints
   const BOTH_MIN = 1080; // >= : both side panels may be open together (push)
@@ -3433,8 +3459,29 @@ export default function MishpatPage() {
     const cur = prompts.find((x) => x.id === pr.id);
     if (cur) pr = { ...pr, uses: cur.uses, ratingSum: cur.ratingSum, ratingCount: cur.ratingCount, myRating: cur.myRating };
     savePrompt(pr, share);
-    setPromptPane({ initial: pr, mode: "edit" });
+    setPromptPane((p) => ({ initial: pr, mode: p?.mode === "admin" ? "admin" : "edit" }));
   };
+  const adminActions = IS_ADMIN && adminMode ? {
+    onSystem: (pr: Prompt) => {
+      const before = pr;
+      // a system prompt entirely: no author left on it (Hanna, 2026-12-20)
+      const sys = (x: Prompt): Prompt => ({ ...x, source: "system", author: null, authorRole: undefined });
+      setPrompts((prev) => prev.map((x) => (x.id === pr.id ? sys(x) : x)));
+      setPromptPane((p) => (p?.initial?.id === pr.id ? { ...p, initial: sys(p.initial as Prompt) } : p));
+      setToast("הפרומפט הוגדר כפרומפט מערכת");
+      setToastUndo({ text: "הפרומפט הוגדר כפרומפט מערכת", act: () => {
+        setPrompts((prev) => prev.map((x) => (x.id === before.id ? { ...x, source: before.source, author: before.author, authorRole: before.authorRole } : x)));
+        setToast("");
+      } });
+    },
+    onEdit: (pr: Prompt) => {
+      if (pr.source === "mine") { openPromptPane(pr); return; }
+      if (lite) { setPromptEdit({ initial: pr, mode: "admin" }); return; }
+      setPromptsFocus(false); setChatMin(true); setChatPos(null);
+      setPromptPane({ initial: pr, mode: "admin" });
+    },
+    onDelete: (pr: Prompt) => setAdminDelete(pr),
+  } : undefined;
   const openPromptPane = (pr: Prompt) => {
     if (lite) { setPromptEdit({ initial: pr, mode: pr.source === "mine" ? "edit" : "fork" }); return; }
     setPromptsFocus(false);
@@ -3535,7 +3582,11 @@ export default function MishpatPage() {
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden" style={{ backgroundColor: isDark ? dk.bg : "white" }}>
-      <AppHeader isDark={isDark} onToggleDark={() => setIsDark((v) => !v)} />
+      <AppHeader isDark={isDark} onToggleDark={() => setIsDark((v) => !v)} adminMode={adminMode} onToggleAdmin={() => {
+        // turning it on opens the table, where it acts
+        if (!adminMode && !isPromptsOpen) togglePrompts();
+        setAdminMode((v) => !v);
+      }} />
 
       <div ref={rowRef} className="absolute top-12 bottom-0 left-0 right-0 flex" dir="ltr">
         {/* ── LEFT: Documents — column that PUSHES the chat (push mode); a 40px rail launcher in drawer mode ── */}
@@ -3822,6 +3873,8 @@ export default function MishpatPage() {
               onShare={(pr) => setPromptShare(pr)}
               onDelete={(pr) => setPromptDelete(pr)}
               onMinWidth={setPromptsMin}
+              admin={adminActions}
+              onExitAdmin={() => setAdminMode(false)}
             />
             {/* Resize handle on the left edge, the documents table's grip chip */}
             {!promptsFocus && (
@@ -3965,6 +4018,21 @@ export default function MishpatPage() {
           onClose={() => setPromptDelete(null)}
         />
       )}
+      {adminDelete && (
+        <PromptConfirm
+          isDark={isDark}
+          title="למחוק את הפרומפט מהמאגר?"
+          note={`הפרומפט ׳${adminDelete.name}׳ יימחק לכל המשתמשים, גם אצל מי ששמר אותו במועדפים. אי אפשר לבטל את הפעולה.`}
+          confirmLabel="מחיקה"
+          onConfirm={() => {
+            setPrompts((prev) => prev.filter((x) => x.id !== adminDelete.id));
+            setPromptPane((p) => (p?.initial?.id === adminDelete.id ? null : p));
+            setToast("הפרומפט נמחק מהמאגר");
+            setAdminDelete(null);
+          }}
+          onClose={() => setAdminDelete(null)}
+        />
+      )}
       {toast && (
         <div
           className="fixed left-1/2 z-[80] flex items-center gap-2 px-4 py-2.5 rounded-md shadow-lg text-[13px]"
@@ -3972,6 +4040,11 @@ export default function MishpatPage() {
         >
           <Check size={15} />
           <span>{toast}</span>
+          {undo && (
+            <button onClick={undo} className="ms-2 text-[13px] underline underline-offset-2 hover:opacity-80" style={{ color: "#9fc3ff" }}>
+              ביטול
+            </button>
+          )}
         </div>
       )}
     </div>
