@@ -3297,6 +3297,7 @@ export default function MishpatPage() {
   // An admin manages the library for everyone from the table's row menu: system prompt, edit the
   // original, delete with a confirmation (2026-12-20 meeting). No on/off switch: dev asked to keep it simple.
   const [adminDelete, setAdminDelete] = useState<Prompt | null>(null);
+  const [adminSystem, setAdminSystem] = useState<Prompt | null>(null); // waiting on its confirmation
   // The prompts table (the documents screen's layout): a row opens its prompt in an editor to the
   // table's left, where the documents screen opens the PDF. `promptPane` is that editor.
   const [promptPane, setPromptPane] = useState<{ initial: Partial<Prompt> | null; mode: "new" | "edit" | "fork" | "admin" } | null>(null);
@@ -3327,14 +3328,11 @@ export default function MishpatPage() {
   // rather than as lifted state — the chat keeps owning what the user has typed.
   const [insert, setInsert] = useState<{ text: string; n: number; promptId?: string; userNotes?: string }>({ text: "", n: 0 });
   const [toast, setToast] = useState("");
-  // a "ביטול" in the toast, for the toast it was given with only
-  const [toastUndo, setToastUndo] = useState<{ text: string; act: () => void } | null>(null);
-  const undo = toastUndo && toastUndo.text === toast ? toastUndo.act : null;
   useEffect(() => {
     if (!toast) return;
-    const id = setTimeout(() => setToast(""), undo ? 5000 : 2200); // time to reach the undo
+    const id = setTimeout(() => setToast(""), 2200);
     return () => clearTimeout(id);
-  }, [toast, undo]);
+  }, [toast]);
 
   // Responsive breakpoints
   const BOTH_MIN = 1080; // >= : both side panels may be open together (push)
@@ -3441,19 +3439,9 @@ export default function MishpatPage() {
     savePrompt(pr, share);
     setPromptPane((p) => ({ initial: pr, mode: p?.mode === "admin" ? "admin" : "edit" }));
   };
-  const adminActions = IS_ADMIN ? {
-    onSystem: (pr: Prompt) => {
-      const before = pr;
-      // a system prompt entirely: no author left on it (Hanna, 2026-12-20)
-      const sys = (x: Prompt): Prompt => ({ ...x, source: "system", author: null, authorRole: undefined });
-      setPrompts((prev) => prev.map((x) => (x.id === pr.id ? sys(x) : x)));
-      setPromptPane((p) => (p?.initial?.id === pr.id ? { ...p, initial: sys(p.initial as Prompt) } : p));
-      setToast("הפרומפט הוגדר כפרומפט מערכת");
-      setToastUndo({ text: "הפרומפט הוגדר כפרומפט מערכת", act: () => {
-        setPrompts((prev) => prev.map((x) => (x.id === before.id ? { ...x, source: before.source, author: before.author, authorRole: before.authorRole } : x)));
-        setToast("");
-      } });
-    },
+  // only in the reduced version for now (Hanna, 2026-12-20)
+  const adminActions = IS_ADMIN && lite ? {
+    onSystem: (pr: Prompt) => setAdminSystem(pr),
     onEdit: (pr: Prompt) => {
       if (pr.source === "mine") { openPromptPane(pr); return; }
       if (lite) { setPromptEdit({ initial: pr, mode: "admin" }); return; }
@@ -3462,6 +3450,14 @@ export default function MishpatPage() {
     },
     onDelete: (pr: Prompt) => setAdminDelete(pr),
   } : undefined;
+  // Confirmed first, then a toast, like deleting a prompt: no undo in the toast (Hanna, 2026-12-20)
+  const makeSystem = (pr: Prompt) => {
+    // a system prompt entirely: no author left on it
+    const sys = (x: Prompt): Prompt => ({ ...x, source: "system", author: null, authorRole: undefined });
+    setPrompts((prev) => prev.map((x) => (x.id === pr.id ? sys(x) : x)));
+    setPromptPane((p) => (p?.initial?.id === pr.id ? { ...p, initial: sys(p.initial as Prompt) } : p));
+    setToast("הפרומפט הוגדר כפרומפט מערכת");
+  };
   const openPromptPane = (pr: Prompt) => {
     if (lite) { setPromptEdit({ initial: pr, mode: pr.source === "mine" ? "edit" : "fork" }); return; }
     setPromptsFocus(false);
@@ -3993,6 +3989,17 @@ export default function MishpatPage() {
           onClose={() => setPromptDelete(null)}
         />
       )}
+      {adminSystem && (
+        <PromptConfirm
+          isDark={isDark}
+          title="להגדיר כפרומפט מערכת?"
+          note={`הפרומפט ׳${adminSystem.name}׳ יוגדר כפרומפט מערכת לכלל המשתמשים, ושם המחבר יוסר ממנו.`}
+          confirmLabel="הגדרה"
+          safe
+          onConfirm={() => { makeSystem(adminSystem); setAdminSystem(null); }}
+          onClose={() => setAdminSystem(null)}
+        />
+      )}
       {adminDelete && (
         <PromptConfirm
           isDark={isDark}
@@ -4015,11 +4022,6 @@ export default function MishpatPage() {
         >
           <Check size={15} />
           <span>{toast}</span>
-          {undo && (
-            <button onClick={undo} className="ms-2 text-[13px] underline underline-offset-2 hover:opacity-80" style={{ color: "#9fc3ff" }}>
-              ביטול
-            </button>
-          )}
         </div>
       )}
     </div>
