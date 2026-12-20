@@ -1055,8 +1055,8 @@ export const menuFor = (
   ...(admin ? [
     ...(pr.source !== "system" ? [{ label: "הגדרה כפרומפט מערכת", Icon: BadgeCheck, act: () => admin.onSystem(pr) }] : []),
     ...(pr.source !== "mine" ? [
-      { label: "עריכה כללית", Icon: Pencil, act: () => admin.onEdit(pr) },
-      { label: "מחיקה כללית", Icon: Trash2, act: () => admin.onDelete(pr), danger: true },
+      { label: "עריכה", Icon: Pencil, act: () => admin.onEdit(pr) },
+      { label: "מחיקה", Icon: Trash2, act: () => admin.onDelete(pr), danger: true },
     ] : []),
   ].map((x, i) => ({ ...x, tinted: true, ...(i === 0 ? { section: "ניהול המאגר" } : {}) })) : []),
 ];
@@ -1626,7 +1626,7 @@ export function PromptEditor({
             style={{ backgroundColor: isDark ? "#4a1f28" : "#fdecef", color: isDark ? "#f5a3b0" : RED }}
           >
             <TriangleAlert size={14} className="flex-none" style={{ marginTop: "2px" }} />
-            <span>עריכה כללית: השינויים יופיעו אצל כל המשתמשים.</span>
+            <span>השינויים יופיעו אצל כל המשתמשים.</span>
           </div>
         )}
         {mode === "fork" && !untouched && (
