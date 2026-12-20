@@ -221,8 +221,9 @@ function DocItemRow({ item, isDark }: { item: DocItem; isDark: boolean }) {
           dir="rtl"
         >
           <div className="flex items-center gap-1.5 mb-1.5">
-            <button onClick={(e) => e.stopPropagation()} className="size-6 flex items-center justify-center rounded hover:bg-black/5 flex-shrink-0 transition-colors" style={{ color: c.iconGray }} title="פתיחה בחלון חדש"><ExternalLink size={14} /></button>
             <span className="doc-link text-[14px] font-medium truncate" style={{ fontFamily: "Noto Sans Hebrew, sans-serif" }} title={item.name}>{item.name}</span>
+            {/* left of the title, arrow pointing left for RTL (Hanna, 2026-12-20) */}
+            <button onClick={(e) => e.stopPropagation()} className="size-6 flex items-center justify-center rounded hover:bg-black/5 flex-shrink-0 transition-colors" style={{ color: c.iconGray }} title="פתיחה בחלון חדש"><ExternalLink size={14} style={{ transform: "scaleX(-1)" }} /></button>
           </div>
           <p className="text-[13px] leading-snug" style={{ color: isDark ? dk.text : c.text, fontFamily: "Noto Sans Hebrew, sans-serif" }}>{item.summary}</p>
         </div>
