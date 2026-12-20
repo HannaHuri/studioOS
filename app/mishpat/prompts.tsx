@@ -1053,10 +1053,10 @@ export const menuFor = (
   // An admin's actions reach everyone, so they sit apart on grey under their own heading (2026-12-20).
   // A prompt of the admin's own already has its edit and delete above; only making it a system prompt is new.
   ...(admin ? [
-    ...(pr.source !== "system" ? [{ label: "הפיכה לפרומפט מערכת", Icon: BadgeCheck, act: () => admin.onSystem(pr) }] : []),
+    ...(pr.source !== "system" ? [{ label: "הגדרה כפרומפט מערכת", Icon: BadgeCheck, act: () => admin.onSystem(pr) }] : []),
     ...(pr.source !== "mine" ? [
-      { label: "עריכה במאגר", Icon: Pencil, act: () => admin.onEdit(pr) },
-      { label: "מחיקה מהמאגר", Icon: Trash2, act: () => admin.onDelete(pr), danger: true },
+      { label: "עריכה כללית", Icon: Pencil, act: () => admin.onEdit(pr) },
+      { label: "מחיקה כללית", Icon: Trash2, act: () => admin.onDelete(pr), danger: true },
     ] : []),
   ].map((x, i) => ({ ...x, tinted: true, ...(i === 0 ? { section: "ניהול המאגר" } : {}) })) : []),
 ];
@@ -1626,7 +1626,7 @@ export function PromptEditor({
             style={{ backgroundColor: isDark ? "#4a1f28" : "#fdecef", color: isDark ? "#f5a3b0" : RED }}
           >
             <TriangleAlert size={14} className="flex-none" style={{ marginTop: "2px" }} />
-            <span>עריכה במאגר: השינויים יופיעו אצל כל המשתמשים.</span>
+            <span>עריכה כללית: השינויים יופיעו אצל כל המשתמשים.</span>
           </div>
         )}
         {mode === "fork" && !untouched && (
