@@ -88,8 +88,6 @@ function VibeBtn({ onClick, title, active, children }: {
 }
 
 // ── Auto tooltip text ──────────────────────────────────────────────────────
-const AUTO_TIP = `כאשר אפשרות בחירת מסמכים אוטומטית מופעלת, צ'ט המשפט בוחר באופן אוטומטי במסמכים המתאימים ביותר למענה על השאלה שלך.
-אם הבחירה האוטומטית לא מתאימה לך מכל סיבה שהיא, תוכל לכבות אותה בכל שלב ולבחור את המסמכים באופן ידני.`;
 
 // ── Scope selector ────────────────────────────────────────────────────────
 type ScopeOption = "תמציתי" | "מורחב" | "מקיף";
@@ -126,30 +124,30 @@ type DocItem = { name: string; words: string; summary: string };
 type CaseDocType = { name: string; count: string; checked: boolean; items: DocItem[] };
 const initialDocs: CaseDocType[] = [
   { name: "כתב תביעה", count: "320K", checked: false, items: [
-    { name: "כתב תביעה מתוקן", words: "180K", summary: "כתב התביעה המתוקן המפרט את עילות התביעה, העובדות הנטענות, הבסיס המשפטי והסעדים הכספיים המבוקשים מבית המשפט." },
-    { name: "כתב תביעה מקורי", words: "140K", summary: "כתב התביעה המקורי שהוגש בפתיחת ההליך, טרם תיקונו בעקבות החלטת בית המשפט להוספת ראשי נזק." },
+    { name: "כתב תביעה מתוקן", words: "180K", summary: "התובע טוען שאחרי ארתרוסקופיה בברך ימין במרכז הרפואי קדם (3.3.2021) לא אובחן זיהום במפרק במשך 11 יום, למרות חום וכאבים שדיווח עליהם. בתיקון נוספו הפסדי פנסיה ועזרת צד ג', והסכום עודכן ל-2.4 מיליון ₪." },
+    { name: "כתב תביעה מקורי", words: "140K", summary: "הוגש בפברואר 2023 ועסק בשחרור המוקדם מהמחלקה ובבדיקה בחדר המיון ב-9.3.2021. הועמד על 1.6 מיליון ₪, בלי ראשי הנזק שנוספו בהמשך." },
   ] },
   { name: "כתב הגנה", count: "200K", checked: false, items: [
-    { name: "כתב הגנה מתוקן", words: "120K", summary: "הנתבע דוחה את מלוא טענות התביעה, כופר בקשר הסיבתי וטוען לאשם תורם מצד התובע ולהתיישנות חלקית." },
-    { name: "כתב הגנה מקורי", words: "80K", summary: "כתב ההגנה הראשון מטעם הנתבע, ובו הכחשה גורפת של העובדות והעלאת טענות מקדמיות לסילוק על הסף." },
+    { name: "כתב הגנה מתוקן", words: "120K", summary: "המרכז הרפואי טוען שהשחרור נעשה לפי הנוהל, שבמיון לא היו סימני זיהום, ושהתובע לא נטל את האנטיביוטיקה כפי שהונחה. טוען לאשם תורם ולהתיישנות הטענות על הסכמה מדעת." },
+    { name: "כתב הגנה מקורי", words: "80K", summary: "הכחשה כללית של העובדות, ובקשה לסלק על הסף את התביעה נגד ד\"ר רון שגיא אישית, שכן פעל כעובד המרכז." },
   ] },
   { name: "תצהיר", count: "12.2K", checked: true, items: [
-    { name: "תצהיר עדות ראשית — התובע", words: "7.1K", summary: "תצהיר עדותו הראשית של התובע, המתאר את השתלשלות האירועים, הטיפול שקיבל והנזקים הגופניים והכלכליים שנגרמו לו." },
-    { name: "תצהיר עדות — עד מומחה", words: "5.1K", summary: "תצהיר עד מומחה מטעם התובע, המבסס את הקשר הסיבתי בין ההתרשלות הנטענת לבין הנזק שנגרם בפועל." },
+    { name: "תצהיר עדות ראשית — התובע", words: "7.1K", summary: "התובע מתאר חום של 38.5 ביום השחרור, את הפנייה למיון ב-9.3 ואת שלושת הניתוחים שעבר. כיום מתקשה לעמוד זמן רב ואינו יכול לחזור לעבודתו כטכנאי מעליות." },
+    { name: "תצהיר עדות — עד מומחה", words: "5.1K", summary: "ד\"ר אלי מזרחי, אורתופד, קובע שבדיקת ספירת דם ו-CRP במיון הייתה מגלה את הזיהום, ושאבחון ב-9.3 היה חוסך שניים מהניתוחים." },
   ] },
   { name: "פרוטוקול", count: "761", checked: false, items: [
-    { name: "פרוטוקול קדם משפט", words: "761", summary: "תיעוד ישיבת קדם המשפט: גיבוש הפלוגתאות, הסכמות דיוניות בין הצדדים וקביעת לוח הזמנים להגשת הראיות." },
+    { name: "פרוטוקול קדם משפט", words: "761", summary: "ב-12.6.2024 הוסכם שאין מחלוקת על מועדי הטיפול. נותרו במחלוקת סטנדרט הבדיקה במיון, הקשר הסיבתי ושיעור הנכות. הוחלט למנות מומחה מטעם בית המשפט." },
   ] },
   { name: "עתירה", count: "654", checked: true, items: [
-    { name: "עתירה מנהלית", words: "654", summary: "עתירה לביטול החלטת הוועדה, בטענה לפגמים בהליך קבלת ההחלטה ולחריגה מסמכות מצד הרשות המוסמכת." },
+    { name: "עתירה מנהלית", words: "654", summary: "עתירת התובע נגד משרד הבריאות למסירת דוח ועדת הבדיקה שבדקה את האירוע, שהמשרד סירב למסור בטענת חיסיון." },
   ] },
   { name: "בקשה", count: "940", checked: false, items: [
-    { name: "בקשה לדחיית מועד דיון", words: "540", summary: "בקשת הנתבע לדחיית מועד הדיון בשל היעדרות עד מרכזי מהארץ, בצירוף הצעה למועד חלופי. התובע מתנגד." },
-    { name: "בקשה לגילוי מסמכים", words: "400", summary: "בקשת התובע לחייב את הנתבע בגילוי רשומות רפואיות מלאות ויומני ניתוח הרלוונטיים לבירור התביעה." },
+    { name: "בקשה לדחיית מועד דיון", words: "540", summary: "המרכז הרפואי מבקש לדחות את דיון ההוכחות שנקבע ל-19.1.2025, כי ד\"ר שגיא בהשתלמות בחו\"ל עד סוף פברואר. התובע מתנגד בשל הזמן שחלף מאז האירוע." },
+    { name: "בקשה לגילוי מסמכים", words: "400", summary: "התובע מבקש את יומן חדר המיון מ-9.3.2021, תוצאות המעבדה שהוזמנו ופרוטוקול השחרור מהמחלקה האורתופדית." },
   ] },
   { name: "חוות דעת", count: "9K", checked: false, items: [
-    { name: "חוות דעת מומחה מטעם בית המשפט", words: "6K", summary: "חוות דעת המומחה שמונה מטעם בית המשפט, הקובעת שיעור נכות צמיתה וקשר סיבתי חלקי לאירוע הנדון." },
-    { name: "חוות דעת אקטוארית", words: "3K", summary: "חישוב הפסדי ההשתכרות לעבר ולעתיד על בסיס הנכות הנטענת, בתוספת הפסדי פנסיה וזכויות סוציאליות." },
+    { name: "חוות דעת מומחה מטעם בית המשפט", words: "6K", summary: "פרופ' נעמה רוזן קובעת נכות צמיתה של 20% בברך ימין ומייחסת מחציתה לעיכוב באבחון. לדעתה הבדיקה במיון לא עמדה בסטנדרט הסביר." },
+    { name: "חוות דעת אקטוארית", words: "3K", summary: "הפסד השתכרות לפי שכר של 14,800 ₪ לחודש: כ-310 אלף ₪ לעבר וכ-920 אלף ₪ לעתיד עד גיל 67, ועוד הפסדי פנסיה." },
   ] },
 ];
 // More document types for the main version's documents panel only (Hanna, 2026-12-13): a long list
@@ -157,18 +155,18 @@ const initialDocs: CaseDocType[] = [
 const one = (name: string, count: string, item: string, summary: string): CaseDocType =>
   ({ name, count, checked: true, items: [{ name: item, words: count, summary }] });
 const MORE_DOCS: CaseDocType[] = [
-  one("אחר (מהאתר)", "126.3K", "מסמכים שנקלטו מאתר בית המשפט", "מסמכים שונים שנקלטו לתיק דרך אתר בית המשפט ולא סווגו לסוג מסמך מוגדר."),
-  one("החלטה", "2.5K", "החלטה בבקשה לגילוי מסמכים", "החלטת בית המשפט המורה לנתבע לגלות את הרשומות הרפואיות המבוקשות בתוך 30 יום."),
-  one("ייפוי כוח", "523", "ייפוי כוח — ב\"כ התובע", "ייפוי כוח של התובע לבאי כוחו לייצגו בהליך ובכל הליך הנובע ממנו."),
-  one("כתב תשובה", "94.8K", "כתב תשובה מטעם התובע", "תשובת התובע לכתב ההגנה, ובה מענה לטענת האשם התורם ולטענת ההתיישנות."),
-  one("רשימת בקשות", "1.6K", "רשימת בקשות פתוחות", "ריכוז הבקשות שהוגשו בתיק וטרם ניתנה בהן החלטה, לפי מועד הגשתן."),
-  one("תגובה", "28.2K", "תגובת הנתבע לבקשה לגילוי מסמכים", "הנתבע מתנגד לגילוי חלק מהרשומות בטענה שאינן רלוונטיות ופוגעות בפרטיות צדדים שלישיים."),
-  one("תגובה/תשובה", "16.1K", "תשובת התובע לתגובת הנתבע", "התובע משיב לתגובת הנתבע ומבהיר מדוע הרשומות דרושות לבירור הקשר הסיבתי."),
-  one("הודעת עדכון", "1.1K", "הודעת עדכון מטעם הצדדים", "הודעה משותפת לבית המשפט על התקדמות הליך הגישור ובקשה לדחיית מועד ההוכחות."),
-  one("בקשה בתיק", "171.3K", "בקשה למינוי מומחה נוסף", "בקשת הנתבע למינוי מומחה נוסף בתחום האורתופדיה, לנוכח הסתירות בין חוות הדעת."),
-  one("סיכומים", "48.6K", "סיכומים מטעם התובע", "סיכומי התובע: ניתוח הראיות, הקשר הסיבתי ותחשיב הנזק לכל ראש נזק."),
-  one("מוצגים", "36.4K", "מוצגי התובע", "רשומות רפואיות, תלושי שכר וקבלות על הוצאות שצורפו כמוצגים מטעם התובע."),
-  one("פסק דין", "18.5K", "פסק דין חלקי", "פסק דין חלקי בשאלת האחריות, הקובע כי הנתבע התרשל וכי לתובע אשם תורם של 20%."),
+  one("אחר (מהאתר)", "126.3K", "מסמכים שנקלטו מאתר בית המשפט", "מכתבי שחרור מהמחלקה ומהמיון ותכתובת עם המוקד הרפואי של קופת החולים, שנקלטו דרך אתר בית המשפט."),
+  one("החלטה", "2.5K", "החלטה בבקשה לגילוי מסמכים", "ב-3.9.2024 הורה בית המשפט למרכז הרפואי למסור את יומן המיון ותוצאות המעבדה בתוך 30 יום. הבקשה ליומני הניתוח נדחתה."),
+  one("ייפוי כוח", "523", "ייפוי כוח — ב\"כ התובע", "ייפוי כוח של יעקב אברמוב לעו\"ד מיכל בר ממשרד בר-שחר לייצגו בתביעה."),
+  one("כתב תשובה", "94.8K", "כתב תשובה מטעם התובע", "התובע משיב שנטל את האנטיביוטיקה כנדרש (מצורפים אישורי בית המרקחת), ושהתביעה הוגשה בתוך תקופת ההתיישנות."),
+  one("רשימת בקשות", "1.6K", "רשימת בקשות פתוחות", "שלוש בקשות פתוחות: דחיית מועד ההוכחות, מינוי מומחה נוסף ותיקון רשימת העדים."),
+  one("תגובה", "28.2K", "תגובת הנתבע לבקשה לגילוי מסמכים", "המרכז הרפואי מסכים למסור את יומן המיון, אך מתנגד למסירת יומני הניתוח בשל פרטיות מטופלים אחרים."),
+  one("תגובה/תשובה", "16.1K", "תשובת התובע לתגובת הנתבע", "התובע מצמצם את הבקשה ליום הניתוח בלבד ומסכים להשחרת פרטי מטופלים אחרים."),
+  one("הודעת עדכון", "1.1K", "הודעת עדכון מטעם הצדדים", "הצדדים מודיעים שהגישור אצל השופט (בדימ') יוסף לוי לא הסתיים בהסכמה, ומבקשים לקבוע מועד הוכחות."),
+  one("בקשה בתיק", "171.3K", "בקשה למינוי מומחה נוסף", "המרכז הרפואי מבקש למנות מומחה נוסף בתחום מחלות זיהומיות, בטענה שפרופ' רוזן חרגה מתחום מומחיותה."),
+  one("סיכומים", "48.6K", "סיכומים מטעם התובע", "התובע מבקש לאמץ את חוות דעת פרופ' רוזן ולפסוק לו 1.9 מיליון ₪, בניכוי תגמולי המל\"ל."),
+  one("מוצגים", "36.4K", "מוצגי התובע", "התיק הרפואי ממרכז קדם, מכתבי שחרור, תלושי שכר לשנים 2019–2021 וקבלות על פיזיותרפיה."),
+  one("פסק דין", "18.5K", "פסק דין חלקי", "בית המשפט קובע שהמרכז הרפואי התרשל בבדיקה במיון ב-9.3.2021, ומטיל על התובע אשם תורם של 20% על איחור בחזרה למיון. שאלת הנזק תידון בהמשך."),
 ];
 const PANEL_DOCS: CaseDocType[] = [...initialDocs, ...MORE_DOCS];
 // The case's documents as the detailed question's picker offers them, with a page count
@@ -236,12 +234,9 @@ function DocItemRow({ item, isDark }: { item: DocItem; isDark: boolean }) {
 // lines: the main version separates the rows with a thin grey line (Hanna, 2026-12-13)
 function DocumentPanelOpen({ isDark, docs, setDocs, lines = false }: { isDark: boolean; docs: CaseDocType[]; setDocs: React.Dispatch<React.SetStateAction<CaseDocType[]>>; lines?: boolean }) {
   const [isCaseOpen, setIsCaseOpen] = useState(true);
-  const [isAuto, setIsAuto] = useState(true);
+  const isAuto = true; // auto document selection is the default (no toggle since 2026-12-21)
   const [allChecked, setAllChecked] = useState(true);
-  const [showTip, setShowTip] = useState(false);
-  const autoRef = useRef<HTMLButtonElement>(null);
   const caseCardRef = useRef<HTMLDivElement>(null);
-  const [tipPos, setTipPos] = useState({ top: 0 });
   const [showSearch, setShowSearch] = useState(false);
   const [search, setSearch] = useState("");
   const [openType, setOpenType] = useState<string | null>(null);
@@ -271,55 +266,15 @@ function DocumentPanelOpen({ isDark, docs, setDocs, lines = false }: { isDark: b
     setDocs((p) => p.map((d) => ({ ...d, checked: next })));
   }
 
-  function handleAutoEnter() {
-    if (caseCardRef.current) {
-      const r = caseCardRef.current.getBoundingClientRect();
-      setTipPos({ top: r.top });
-    }
-    setShowTip(true);
-  }
-
   return (
     <div className="h-full flex flex-col overflow-y-auto docs-scroll" style={{ backgroundColor: bg }}>
-      {/* Header: title | אוטו' | RotateCw | Search */}
+      {/* Header: title | RotateCw | Search */}
       <div className="flex items-center gap-1 px-3 pt-3 pb-2" dir="rtl">
         <span className="text-[17px] leading-[1.25] flex-1" style={{ color: titleCol, fontFamily: "Noto Sans Hebrew, sans-serif" }}>
           מסמכים
         </span>
 
-        {/* Auto button */}
-        <button
-          ref={autoRef}
-          onClick={() => setIsAuto((v) => !v)}
-          onMouseEnter={handleAutoEnter}
-          onMouseLeave={() => setShowTip(false)}
-          className="h-7 px-3 rounded-full text-[13px] leading-none flex-shrink-0 transition-all hover:opacity-90"
-          style={{
-            backgroundColor: isAuto ? c.primary : "transparent",
-            color: isAuto ? "white" : c.iconGray,
-            border: `1.5px solid ${isAuto ? c.primary : c.border}`,
-            fontFamily: "Noto Sans Hebrew, sans-serif",
-          }}
-        >
-          אוטו&apos;
-        </button>
-
-        {/* Tooltip — fixed, aligned to left edge of panel */}
-        {showTip && (
-          <div
-            className="rounded-lg border text-right text-[13px] leading-relaxed whitespace-pre-line"
-            style={{
-              position: "fixed", left: "12px", top: tipPos.top, zIndex: 1000,
-              width: "276px", padding: "16px 28px 20px", direction: "rtl",
-              backgroundColor: "white", borderColor: c.border, color: c.text,
-              fontFamily: "Noto Sans Hebrew, Noto Sans, sans-serif",
-              boxShadow: "0 4px 24px rgba(0,0,0,0.14)",
-            }}
-          >
-            {AUTO_TIP}
-          </div>
-        )}
-
+        {/* The auto-pick button was removed: auto document selection is the default (Hanna, 2026-12-21) */}
         {/* Temporary helper — generate summaries (interim phase) */}
         <button
           onClick={() => { setGenerating(true); setTimeout(() => setGenerating(false), 1800); }}
