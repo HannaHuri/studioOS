@@ -2,9 +2,12 @@
 
 // The case picker — a demo of the product's "בחירת תיקים" window (Figma: צ'ט המשפט, node 19092:19015).
 // Demo only: the list is made up, and confirming doesn't change the cases the chat runs on.
-import { useEffect, useMemo, useState } from "react";
-import { Clock, Plus, Search, X } from "lucide-react";
-import { c, dk } from "./theme";
+// The search view mirrors the product's number search (case type, number, month-year). Users typed
+// a number and pressed אישור, missing the arrow that added it, so here אישור adds what's typed too,
+// and "הוספה" (or Enter) adds it to the list for picking more than one case.
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, ChevronDown, Clock, Plus, Search, X } from "lucide-react";
+import { c, dk, FONT, RED } from "./theme";
 
 type PickCase = { kind: string; num: string; name: string; related?: boolean };
 const label = (k: PickCase) => `${k.kind} • ${k.num} — ${k.name}`;
@@ -23,32 +26,99 @@ const DEMO_CASES: PickCase[] = [
   { kind: 'ע"א', num: "23456-78-92", name: "אורי אברהם נ׳ מאיה גולד" },
   { kind: 'ת"פ', num: "45678-90-13", name: "פלוני נ׳ אלמוני" },
   { kind: 'ת"א', num: "34567-89-04", name: "שרה יוסף וייץ נ׳ דוד פרץ" },
+  // found only by the number search, so the demo has cases to add there
+  { kind: 'ע"ע', num: "41672-07-25", name: 'א. אשקר אלומיניום בע"מ נ׳ פלוני' },
+  { kind: 'ע"ע', num: "52818-03-24", name: "מ. לוי נ׳ חברת השמירה בע\"מ" },
 ];
+const IN_RECENT = 13; // the first ones are the "recently used" list
 
-const FONT = "Noto Sans Hebrew, Noto Sans, sans-serif";
 
 type Props = { onClose: () => void; isDark: boolean; initial: string[] };
 
 // mounted fresh on each open, so it starts from the chat's cases every time
-export function CasePicker({ open, ...props }: Props & { open: boolean }) {
-  return open ? <CasePickerWindow {...props} /> : null;
+export function CasePicker({ open, onClose, ...props }: Props & { open: boolean }) {
+  // the "התיק נוסף" toast outlives the window, so it lives out here; it sits above the disclaimer footer
+  const [toast, setToast] = useState("");
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(""), 3000);
+    return () => clearTimeout(id);
+  }, [toast]);
+  return (
+    <>
+      {open && <CasePickerWindow {...props} onClose={onClose} onConfirm={(note) => { if (note) setToast(note); onClose(); }} />}
+      {toast && (
+        <div role="status" className="fixed left-1/2 z-[80] flex items-center gap-2 px-4 py-2.5 rounded-md shadow-lg text-[13px]"
+          style={{ bottom: "112px", transform: "translateX(-50%)", backgroundColor: "#2b3247", color: "white", fontFamily: FONT, direction: "rtl" }}>
+          <Check size={15} />
+          <span>{toast}</span>
+        </div>
+      )}
+    </>
+  );
 }
 
-function CasePickerWindow({ onClose, isDark, initial }: Props) {
+type Err = "" | "partial" | "missing";
+const ERR_TEXT: Record<Exclude<Err, "">, string> = {
+  partial: "מספר התיק לא שלם. יש להשלים את כל השדות",
+  missing: "התיק לא נמצא, כדאי לבדוק את המספר",
+};
+
+function CasePickerWindow({ onClose, onConfirm, isDark, initial }: Props & { onConfirm: (note: string) => void }) {
   const [tab, setTab] = useState<"recent" | "search">("recent");
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<string[]>(initial);
+  // number search: the case number and its month-year part, as the product splits them
+  const [num, setNum] = useState("");
+  const [my, setMy] = useState("");
+  const [err, setErr] = useState<Err>("");
+  const [flash, setFlash] = useState(""); // the chip just added, outlined for a moment
+  const numRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (tab === "search") numRef.current?.focus(); }, [tab]);
+  useEffect(() => {
+    if (!flash) return;
+    const id = setTimeout(() => setFlash(""), 1200);
+    return () => clearTimeout(id);
+  }, [flash]);
   useEffect(() => {
     const on = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
   }, [onClose]);
-  const shown = useMemo(() => DEMO_CASES.filter((k) => !q || label(k).includes(q)), [q]);
+  const shown = useMemo(() => DEMO_CASES.slice(0, IN_RECENT).filter((k) => !q || label(k).includes(q)), [q]);
 
   const text = isDark ? dk.text : c.text;
   const blue = isDark ? dk.blue : c.primary;
   const line = isDark ? dk.border : "#e6e9ef";
-  const toggle = (num: string) => setPicked((p) => (p.includes(num) ? p.filter((x) => x !== num) : [...p, num]));
+  const toggle = (n: string) => setPicked((p) => (p.includes(n) ? p.filter((x) => x !== n) : [...p, n]));
+  const clearFields = () => { setNum(""); setMy(""); setErr(""); numRef.current?.focus(); };
+  // adds the typed case; returns the list after adding, or null when the fields can't be added
+  const addTyped = (): string[] | null => {
+    if (!num && !my) return picked;
+    if (num.length < 4 || !/^\d{2}-\d{2}$/.test(my)) { setErr("partial"); return null; }
+    const k = DEMO_CASES.find((x) => x.num === `${num}-${my}`);
+    if (!k) { setErr("missing"); return null; }
+    const next = picked.includes(k.num) ? picked : [...picked, k.num];
+    setPicked(next); setFlash(k.num); setNum(""); setMy(""); setErr("");
+    numRef.current?.focus();
+    return next;
+  };
+  // אישור adds what's still in the fields, then says what was added once the window is gone
+  const confirm = () => {
+    const next = tab === "search" ? addTyped() : picked;
+    if (!next) return;
+    const added = next.filter((n) => !initial.includes(n)).map((n) => DEMO_CASES.find((x) => x.num === n)!);
+    onConfirm(added.length === 1 ? `התיק נוסף: ${added[0].kind} ${added[0].num} - ${added[0].name}` : added.length > 1 ? `נוספו ${added.length} תיקים` : "");
+  };
+  // month-year typed as digits gets its dash; a whole pasted number fills both fields
+  const onMy = (v: string) => { const d = v.replace(/\D/g, "").slice(0, 4); setMy(d.length > 2 ? `${d.slice(0, 2)}-${d.slice(2)}` : d); setErr(""); };
+  const onPaste = (e: React.ClipboardEvent) => {
+    const m = e.clipboardData.getData("text").trim().match(/^(\d{3,6})-(\d{2})-(\d{2})$/);
+    if (m) { e.preventDefault(); setNum(m[1]); setMy(`${m[2]}-${m[3]}`); setErr(""); }
+  };
+  const onKey = (e: React.KeyboardEvent) => { if (e.key === "Enter") { e.preventDefault(); addTyped(); } };
+  const fieldBorder = isDark ? dk.border : c.border;
+  const field = "h-8 rounded border bg-transparent outline-none text-[14px] focus:border-[#0073ea]";
 
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center px-6" style={{ backgroundColor: "rgba(15,23,42,0.32)" }} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -79,7 +149,7 @@ function CasePickerWindow({ onClose, isDark, initial }: Props) {
             {picked.map((num) => {
               const k = DEMO_CASES.find((x) => x.num === num)!;
               return (
-                <div key={num} className="flex items-center gap-1.5 h-6 px-2 rounded text-[13px]" style={{ backgroundColor: isDark ? "#243354" : "#e6f0fc", color: text }}>
+                <div key={num} className="flex items-center gap-1.5 h-6 px-2 rounded text-[13px] transition-shadow" style={{ backgroundColor: isDark ? "#243354" : "#e6f0fc", color: text, boxShadow: flash === num ? `inset 0 0 0 1.5px ${c.primary}` : "none" }}>
                   <span className="truncate flex-1">{label(k)}</span>
                   <button onClick={() => toggle(num)} aria-label="הסרה" className="flex-shrink-0" style={{ color: c.iconGray }}><X size={12} /></button>
                 </div>
@@ -88,8 +158,38 @@ function CasePickerWindow({ onClose, isDark, initial }: Props) {
           </div>
         </div>
 
-        {/* left: search and the list */}
+        {/* left: the recent list, or the number search */}
         <div className="flex-1 min-w-0 flex flex-col">
+          {tab === "search" ? (
+            <>
+              <div className="flex items-center gap-2 flex-shrink-0" onPaste={onPaste}>
+                <label className="relative flex-1 min-w-0">
+                  <select aria-label="סוג תיק" className={`${field} w-full appearance-none pr-3 pl-8 cursor-pointer`} style={{ borderColor: fieldBorder, color: text, backgroundColor: isDark ? dk.surface : "white" }}>
+                    <option>תיק בית משפט</option>
+                    <option>תיק הוצאה לפועל</option>
+                  </select>
+                  <ChevronDown size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: c.iconGray }} />
+                </label>
+                {/* the number reads left to right, as it's written: 41672-07-25 */}
+                <div className="flex items-center gap-1 flex-shrink-0" dir="ltr">
+                  <input ref={numRef} value={num} onChange={(e) => { setNum(e.target.value.replace(/\D/g, "").slice(0, 6)); setErr(""); }} onKeyDown={onKey}
+                    aria-label="מספר תיק" inputMode="numeric" className={`${field} w-24 px-3 text-center`}
+                    style={{ borderColor: err === "partial" && num.length < 4 || err === "missing" ? RED : fieldBorder, color: text }} />
+                  <span style={{ color: c.iconGray }}>-</span>
+                  <input value={my} onChange={(e) => onMy(e.target.value)} onKeyDown={onKey}
+                    aria-label="חודש ושנה" inputMode="numeric" className={`${field} w-[88px] px-2 text-center`}
+                    style={{ borderColor: err === "partial" && !/^\d{2}-\d{2}$/.test(my) || err === "missing" ? RED : fieldBorder, color: text }} />
+                </div>
+                <button onClick={() => addTyped()} title="הוספת התיק לרשימה, כדי לבחור עוד תיק" className="h-8 px-4 rounded border text-[14px] flex-shrink-0 hover:bg-black/5"
+                  style={{ borderColor: fieldBorder, color: text }}>הוספה</button>
+                <button onClick={clearFields} className="text-[14px] flex-shrink-0 underline mr-1" style={{ color: blue }}>נקה</button>
+              </div>
+              {err && (
+                <p role="alert" className="mt-2 text-[13px]" style={{ color: RED }}>{ERR_TEXT[err]}</p>
+              )}
+              <div className="flex-1" />
+            </>
+          ) : (<>
           <label className="flex items-center gap-2 h-[42px] px-3 rounded border flex-shrink-0" style={{ borderColor: isDark ? dk.border : c.inputBorder }}>
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="חיפוש תיק לפי שם או מספר" className="flex-1 bg-transparent outline-none text-[15px]" style={{ color: text }} />
             <Search size={16} style={{ color: c.iconGray }} />
@@ -111,8 +211,9 @@ function CasePickerWindow({ onClose, isDark, initial }: Props) {
               );
             })}
           </div>
+          </>)}
           <div className="flex gap-3 pt-5 flex-shrink-0" dir="ltr">
-            <button onClick={onClose} className="h-10 px-5 rounded text-[15px] text-white" style={{ backgroundColor: c.primary }}>אישור</button>
+            <button onClick={confirm} className="h-10 px-5 rounded text-[15px] text-white" style={{ backgroundColor: c.primary }}>אישור</button>
             <button onClick={onClose} className="h-10 px-5 rounded border text-[15px]" style={{ borderColor: c.border, color: text }}>ביטול</button>
           </div>
         </div>
