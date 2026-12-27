@@ -898,10 +898,10 @@ function ChatArea({ dev, lite, isDark, conversationKey, inUseName, onClearInUse,
   // can't be handled yet, so the question line and the answer modes wait until a check has run.
   const docLocked = !!dev && (!!uploading || (!!draft && !anyKind(usedChecks)));
   // Nothing to send yet: checks ticked with no document in, or a locked line with no check ticked
-  // Word count for the question line (users can send up to 10,000 words). For now only in the
-  // versions without the detailed question (/v1, /dev); the detailed question has no such limit.
+  // Word count for the question line (users can send up to 10,000 words), in every version.
+  // Not in the detailed question, which has no such limit.
   const inputWords = countWords(inputText);
-  const wordsOver = !!(lite || dev) && !detailedOpen && !docMode && inputWords > CHAT_WORD_LIMIT;
+  const wordsOver = !detailedOpen && !docMode && inputWords > CHAT_WORD_LIMIT;
   const sendOff = !!uploading || (docMode && !draft) || (docLocked && !docMode) || wordsOver;
   const [proofRun, setProofRun] = useState<ProofRun | null>(null); // set while a check is the thing running
   const [openLog, setOpenLog] = useState<number | null>(null); // which message has its step log open
@@ -1439,7 +1439,7 @@ function ChatArea({ dev, lite, isDark, conversationKey, inUseName, onClearInUse,
           <div className="flex-1 min-w-0 flex items-center gap-3">
             {/* word count — at the row's left, after the mode menu; from 1,000 words, or whenever
                 there is text in the big window. Amber from 80%, red past the limit. */}
-            {(lite || dev) && !detailedOpen && !docMode && inputWords > 0 && (inputExpanded || inputWords >= CHAT_WORD_SHOW) && (() => {
+            {!detailedOpen && !docMode && inputWords > 0 && (inputExpanded || inputWords >= CHAT_WORD_SHOW) && (() => {
               const near = inputWords >= CHAT_WORD_LIMIT * 0.8;
               const col = wordsOver ? RED : near ? "#c97a00" : (isDark ? dk.textMuted : c.textLight);
               return (
@@ -1452,7 +1452,7 @@ function ChatArea({ dev, lite, isDark, conversationKey, inUseName, onClearInUse,
             })()}
             {inputExpanded && (
               <span className="flex-1 min-w-0 text-center truncate text-[12px]" dir="rtl" style={{ color: isDark ? dk.textMuted : c.textLight, fontFamily: "Noto Sans Hebrew, sans-serif" }}>
-                Enter לשליחה · Shift+Enter לשורה חדשה · Esc לסגירה
+                Shift+Enter לשורה חדשה · Esc לסגירה
               </span>
             )}
           </div>
