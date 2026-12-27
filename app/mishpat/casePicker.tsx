@@ -173,11 +173,11 @@ function CasePickerWindow({ onClose, onConfirm, isDark, initial }: Props & { onC
                 {/* the number reads left to right, as it's written: 41672-07-25 */}
                 <div className="flex items-center gap-1 flex-shrink-0" dir="ltr">
                   <input ref={numRef} value={num} onChange={(e) => { setNum(e.target.value.replace(/\D/g, "").slice(0, 6)); setErr(""); }} onKeyDown={onKey}
-                    aria-label="מספר תיק" placeholder="מספר" inputMode="numeric" className={`${field} w-24 px-3 text-center dark-ph`}
+                    aria-label="מספר תיק" inputMode="numeric" className={`${field} w-24 px-3 text-center`}
                     style={{ borderColor: err === "partial" && num.length < 4 || err === "missing" ? RED : fieldBorder, color: text }} />
                   <span style={{ color: c.iconGray }}>-</span>
                   <input value={my} onChange={(e) => onMy(e.target.value)} onKeyDown={onKey}
-                    aria-label="חודש ושנה" placeholder="חודש-שנה" inputMode="numeric" className={`${field} w-[88px] px-2 text-center dark-ph`}
+                    aria-label="חודש ושנה" inputMode="numeric" className={`${field} w-[88px] px-2 text-center`}
                     style={{ borderColor: err === "partial" && !/^\d{2}-\d{2}$/.test(my) || err === "missing" ? RED : fieldBorder, color: text }} />
                 </div>
                 <button onClick={() => addTyped()} title="הוספת התיק לרשימה, כדי לבחור עוד תיק" className="h-8 px-4 rounded border text-[14px] flex-shrink-0 hover:bg-black/5"
