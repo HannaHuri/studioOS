@@ -166,7 +166,7 @@ function CasePickerWindow({ onClose, onConfirm, isDark, initial }: Props & { onC
                 <label className="relative flex-1 min-w-0">
                   <select aria-label="סוג תיק" className={`${field} w-full appearance-none pr-3 pl-8 cursor-pointer`} style={{ borderColor: fieldBorder, color: text, backgroundColor: isDark ? dk.surface : "white" }}>
                     <option>תיק בית משפט</option>
-                    <option>תיק הוצאה לפועל</option>
+                    <option>תיק תעבורה</option>
                   </select>
                   <ChevronDown size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: c.iconGray }} />
                 </label>
