@@ -58,10 +58,12 @@ export function CasePicker({ open, onClose, ...props }: Props & { open: boolean 
   );
 }
 
-type Err = "" | "partial" | "missing";
+const MAX = 5; // the product lets a chat run on up to 5 cases
+type Err = "" | "partial" | "missing" | "max";
 const ERR_TEXT: Record<Exclude<Err, "">, string> = {
   partial: "מספר התיק לא שלם. יש להשלים את כל השדות",
   missing: "התיק לא נמצא, כדאי לבדוק את המספר",
+  max: `אפשר לבחור עד ${MAX} תיקים. כדי להוסיף תיק, יש להסיר אחד מהרשימה`,
 };
 
 function CasePickerWindow({ onClose, onConfirm, isDark, initial }: Props & { onConfirm: (note: string) => void }) {
@@ -90,7 +92,8 @@ function CasePickerWindow({ onClose, onConfirm, isDark, initial }: Props & { onC
   const text = isDark ? dk.text : c.text;
   const blue = isDark ? dk.blue : c.primary;
   const line = isDark ? dk.border : "#e6e9ef";
-  const toggle = (n: string) => setPicked((p) => (p.includes(n) ? p.filter((x) => x !== n) : [...p, n]));
+  const full = picked.length >= MAX;
+  const toggle = (n: string) => setPicked((p) => (p.includes(n) ? p.filter((x) => x !== n) : p.length >= MAX ? p : [...p, n]));
   const clearFields = () => { setNum(""); setMy(""); setErr(""); numRef.current?.focus(); };
   // adds the typed case; returns the list after adding, or null when the fields can't be added
   const addTyped = (): string[] | null => {
@@ -98,6 +101,7 @@ function CasePickerWindow({ onClose, onConfirm, isDark, initial }: Props & { onC
     if (num.length < 4 || !/^\d{2}-\d{2}$/.test(my)) { setErr("partial"); return null; }
     const k = DEMO_CASES.find((x) => x.num === `${num}-${my}`);
     if (!k) { setErr("missing"); return null; }
+    if (!picked.includes(k.num) && full) { setErr("max"); return null; }
     const next = picked.includes(k.num) ? picked : [...picked, k.num];
     setPicked(next); setFlash(k.num); setNum(""); setMy(""); setErr("");
     numRef.current?.focus();
@@ -141,7 +145,7 @@ function CasePickerWindow({ onClose, onConfirm, isDark, initial }: Props & { onC
               <Icon size={18} style={{ color: c.iconGray }} />{name}
             </button>
           ))}
-          <div className="mt-auto mb-auto pt-16 flex flex-col gap-2">
+          <div className="mt-[88px] flex flex-col gap-2">
             <div className="flex items-center justify-between text-[13px]">
               <span style={{ color: text }}>תיקים שנבחרו ({picked.length})</span>
               <button onClick={() => setPicked([])} className="underline" style={{ color: blue }}>נקה הכל</button>
@@ -155,6 +159,7 @@ function CasePickerWindow({ onClose, onConfirm, isDark, initial }: Props & { onC
                 </div>
               );
             })}
+            {full && <p className="text-[12.5px] mt-1" style={{ color: c.textGray }}>אפשר לבחור עד {MAX} תיקים</p>}
           </div>
         </div>
 
@@ -180,8 +185,10 @@ function CasePickerWindow({ onClose, onConfirm, isDark, initial }: Props & { onC
                     aria-label="חודש ושנה" inputMode="numeric" className={`${field} w-[88px] px-2 text-center`}
                     style={{ borderColor: err === "partial" && !/^\d{2}-\d{2}$/.test(my) || err === "missing" ? RED : fieldBorder, color: text }} />
                 </div>
-                <button onClick={() => addTyped()} title="הוספת התיק לרשימה, כדי לבחור עוד תיק" className="h-8 px-4 rounded border text-[14px] flex-shrink-0 hover:bg-black/5"
-                  style={{ borderColor: fieldBorder, color: text }}>הוספה</button>
+                <button onClick={() => { if (!full) addTyped(); }} aria-disabled={full}
+                  title={full ? `אפשר לבחור עד ${MAX} תיקים` : "הוספת התיק לרשימה, כדי לבחור עוד תיק"}
+                  className={`h-8 px-4 rounded border text-[14px] flex-shrink-0 ${full ? "cursor-default" : "hover:bg-black/5"}`}
+                  style={{ borderColor: fieldBorder, color: text, opacity: full ? 0.4 : 1 }}>הוספה</button>
                 <button onClick={clearFields} className="text-[14px] flex-shrink-0 underline mr-1" style={{ color: blue }}>נקה</button>
               </div>
               {err && (
@@ -190,16 +197,17 @@ function CasePickerWindow({ onClose, onConfirm, isDark, initial }: Props & { onC
               <div className="flex-1" />
             </>
           ) : (<>
-          <label className="flex items-center gap-2 h-[42px] px-3 rounded border flex-shrink-0" style={{ borderColor: isDark ? dk.border : c.inputBorder }}>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="חיפוש תיק לפי שם או מספר" className="flex-1 bg-transparent outline-none text-[15px]" style={{ color: text }} />
+          <label className="flex items-center gap-2 h-8 px-3 rounded border flex-shrink-0" style={{ borderColor: isDark ? dk.border : c.inputBorder }}>
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="חיפוש תיק לפי שם או מספר" className="flex-1 bg-transparent outline-none text-[14px]" style={{ color: text }} />
             <Search size={16} style={{ color: c.iconGray }} />
           </label>
           <div className="flex-1 min-h-0 overflow-y-auto docs-scroll mt-2">
             {shown.map((k) => {
               const on = picked.includes(k.num);
+              const off = !on && full; // at the limit, only picked cases can change
               return (
-                <label key={k.num} className="flex items-center gap-3 h-9 border-b cursor-pointer text-[14px]" style={{ borderColor: line }}>
-                  <input type="checkbox" checked={on} onChange={() => toggle(k.num)} className="size-4 flex-shrink-0" style={{ accentColor: c.primary }} />
+                <label key={k.num} title={off ? `אפשר לבחור עד ${MAX} תיקים` : undefined} className={`flex items-center gap-3 h-9 border-b text-[14px] ${off ? "cursor-default" : "cursor-pointer"}`} style={{ borderColor: line, opacity: off ? 0.4 : 1 }}>
+                  <input type="checkbox" checked={on} disabled={off} onChange={() => toggle(k.num)} className="size-4 flex-shrink-0" style={{ accentColor: c.primary }} />
                   <span className="truncate flex-1" style={{ color: on ? blue : text }}>{label(k)}</span>
                   {k.related && (
                     <span className="flex items-center gap-1.5 flex-shrink-0 text-[12.5px]" style={{ color: c.textGray }}>
