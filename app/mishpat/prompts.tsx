@@ -42,7 +42,7 @@ export type Prompt = {
   authorRole?: string;     // כב׳ / עו״ד — shown after the name, never sorted on
   fav: boolean;            // my flag — separate from source
   basedOn?: string;        // the prompt this was forked from, kept for orientation only
-  // whose prompt the copy was made from. A copy of someone else's shared prompt can't be shared
+  // whose prompt the copy was made from. A copy of a shared or system prompt can't be shared
   // again with everyone: it isn't the copier's to pass on (Hanna, 2026-12-29)
   copyOf?: "shared" | "system";
   caseType: string; matter: string; stage: string; court: string;
@@ -1049,7 +1049,7 @@ export const menuFor = (
   { label: pr.fav ? "הסרה מהמועדפים" : "שמירה במועדפים", Icon: Bookmark, act: () => onFav(pr.id) },
   ...(onPin ? [{ label: pr.pinned ? "ביטול נעיצה" : "נעיצה למעלה", Icon: pr.pinned ? PinOff : Pin, act: () => onPin(pr.id) }] : []),
   { label: pr.source === "mine" ? "עריכה" : "עריכה ושמירה כשלי", Icon: Pencil, act: () => onEdit(pr) },
-  ...(pr.source === "mine" && pr.copyOf !== "shared" ? [{ label: "שיתוף", Icon: FolderUsers, act: () => onShare(pr) }] : []),
+  ...(pr.source === "mine" && !pr.copyOf ? [{ label: "שיתוף", Icon: FolderUsers, act: () => onShare(pr) }] : []),
   ...(pr.source === "mine" || pr.author === ME
     ? [{ label: pr.source === "mine" ? "מחיקה" : "הסרה משיתוף", Icon: Trash2, act: () => onDelete(pr), danger: true }]
     : []),
@@ -1464,8 +1464,8 @@ export function PromptEditor({
   // emptied (dev, 2026-12-29). The user's own prompts get no such field (users' survey, same day).
   const copying = mode === "fork" || (mode === "edit" && !!initial?.copyOf);
   const [notesField] = useState(() => copying && !!initial?.userNotes);
-  // someone else's shared prompt isn't the copier's to share with everyone
-  const noShare = (mode === "fork" && initial?.source === "shared") || (mode === "edit" && initial?.copyOf === "shared");
+  // a library prompt (shared or system) isn't the copier's to share with everyone (Hanna, 2026-12-29)
+  const noShare = copying;
   const [hits, setHits] = useState<Hit[]>([]);
   const [kept, setKept] = useState<Set<number>>(new Set());
   const [preShare, setPreShare] = useState<string | null>(null);   // the text as it was before the swap
