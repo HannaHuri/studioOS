@@ -42,6 +42,9 @@ export type Prompt = {
   authorRole?: string;     // כב׳ / עו״ד — shown after the name, never sorted on
   fav: boolean;            // my flag — separate from source
   basedOn?: string;        // the prompt this was forked from, kept for orientation only
+  // whose prompt the copy was made from. A copy of someone else's shared prompt can't be shared
+  // again with everyone: it isn't the copier's to pass on (Hanna, 2026-12-29)
+  copyOf?: "shared" | "system";
   caseType: string; matter: string; stage: string; court: string;
   tags: string[];
   uses: number;            // global, counted on insert (a popularity signal, not accuracy)
@@ -219,7 +222,7 @@ export const seedPrompts = (): Prompt[] => [
   p({
     name: "סיכום חוות דעת — הגרסה שלי",
     body: "סכם את חוות הדעת הרפואית שצורפה בטבלה בת שלוש עמודות: ממצא, ההנמקה של המומחה, וההפניה לעמוד. בסוף הוסף שורה אחת: מה הכי שנוי במחלוקת בין המומחים.",
-    source: "mine", fav: true, basedOn: "סיכום חוות דעת רפואית",
+    source: "mine", fav: true, basedOn: "סיכום חוות דעת רפואית", copyOf: "system",
     caseType: "נזקי גוף", matter: "רשלנות רפואית", stage: "הוכחות", court: "מחוזי",
     tags: ["מומחים"], uses: 31, ratingSum: 0, ratingCount: 0, edited: "24/02/2025",
   }),
@@ -1046,7 +1049,7 @@ export const menuFor = (
   { label: pr.fav ? "הסרה מהמועדפים" : "שמירה במועדפים", Icon: Bookmark, act: () => onFav(pr.id) },
   ...(onPin ? [{ label: pr.pinned ? "ביטול נעיצה" : "נעיצה למעלה", Icon: pr.pinned ? PinOff : Pin, act: () => onPin(pr.id) }] : []),
   { label: pr.source === "mine" ? "עריכה" : "עריכה ושמירה כשלי", Icon: Pencil, act: () => onEdit(pr) },
-  ...(pr.source === "mine" ? [{ label: "שיתוף", Icon: FolderUsers, act: () => onShare(pr) }] : []),
+  ...(pr.source === "mine" && pr.copyOf !== "shared" ? [{ label: "שיתוף", Icon: FolderUsers, act: () => onShare(pr) }] : []),
   ...(pr.source === "mine" || pr.author === ME
     ? [{ label: pr.source === "mine" ? "מחיקה" : "הסרה משיתוף", Icon: Trash2, act: () => onDelete(pr), danger: true }]
     : []),
@@ -1457,6 +1460,12 @@ export function PromptEditor({
   const [anon, setAnon] = useState(false);
   // optional notes for whoever uses the prompt once it's shared; they never go into the chat
   const [userNotes, setUserNotes] = useState(initial?.userNotes ?? "");
+  // A copy of a library prompt keeps its usage notes, in its own field that can be edited or
+  // emptied (dev, 2026-12-29). The user's own prompts get no such field (users' survey, same day).
+  const copying = mode === "fork" || (mode === "edit" && !!initial?.copyOf);
+  const [notesField] = useState(() => copying && !!initial?.userNotes);
+  // someone else's shared prompt isn't the copier's to share with everyone
+  const noShare = (mode === "fork" && initial?.source === "shared") || (mode === "edit" && initial?.copyOf === "shared");
   const [hits, setHits] = useState<Hit[]>([]);
   const [kept, setKept] = useState<Set<number>>(new Set());
   const [preShare, setPreShare] = useState<string | null>(null);   // the text as it was before the swap
@@ -1523,12 +1532,12 @@ export function PromptEditor({
         ratingSum: 0, ratingCount: 0, myRating: null,
       } as Prompt),
       caseType, matter, stage, court,
-      ...(mode === "fork" ? { basedOn: initial?.name } : {}),
+      ...(mode === "fork" ? { basedOn: initial?.name, copyOf: initial?.source === "shared" ? "shared" as const : "system" as const } : {}),
       name: name.trim(), tags: [], edited: today(),
       body: cleanParts ? partsToText(cleanParts, guidelines) : body.trim(),
       parts: cleanParts,
       guidelines: cleanParts && guidelines.trim() ? guidelines.trim() : undefined,
-      userNotes: share && userNotes.trim() ? userNotes.trim() : keep?.userNotes,
+      userNotes: (share || notesField) ? (userNotes.trim() || undefined) : keep?.userNotes,
       source: mode === "admin" ? (initial as Prompt).source : "mine",
       // Saving a question that was sent came from pressing a star, so it lands starred; a new
       // prompt follows its own "שמירה במועדפים" tick; forking someone else's does not star it.
@@ -1610,9 +1619,9 @@ export function PromptEditor({
         )}
 
         {/* what the person who shared it wants users to know — read here, never sent with the prompt */}
-        {pane && live?.userNotes && (
+        {pane && live?.userNotes && !notesField && (
           <div className="mx-6 mb-3 px-3 py-2.5 rounded-[4px]" style={{ backgroundColor: isDark ? dk.input : "#f4f6f9" }}>
-            <div className="text-[13px] mb-1" style={{ color: subCol }}>הנחיות למשתמשים</div>
+            <div className="text-[13px] mb-1" style={{ color: subCol }}>הנחיות שימוש</div>
             <div className="text-[14px] leading-relaxed whitespace-pre-wrap" style={{ color: textCol }}>{live.userNotes}</div>
           </div>
         )}
@@ -1682,6 +1691,17 @@ export function PromptEditor({
               </button>
             </div>
           )}
+          {notesField && (
+            <>
+              <div className="text-[13px] mt-4 mb-1" style={{ color: textCol }}>הנחיות שימוש <span style={{ color: subCol }}>(לא חובה)</span></div>
+              <textarea
+                value={userNotes} onChange={(e) => setUserNotes(e.target.value)} rows={2}
+                placeholder="ההנחיות מוצגות מעל שדה הכתיבה ולא נשלחות לצ'אט"
+                className="w-full outline-none text-[14px] leading-relaxed rounded-[4px] px-3 py-2 resize-y"
+                style={{ border: `1px solid ${line}`, backgroundColor: isDark ? dk.input : surface, color: textCol }}
+              />
+            </>
+          )}
           {/* Both lines report what the text already produced, so neither appears until there is
               something to report — the placeholder inside the field is what explains the brackets,
               and saying it twice made an empty editor look like it had a problem. */}
@@ -1714,7 +1734,7 @@ export function PromptEditor({
               פרומפט מועדף
             </button>
           )}
-          {mode !== "admin" && <button onClick={toggleShare} className={`flex items-center gap-2 mt-3 text-[13px]`} style={{ color: textCol }}>
+          {mode !== "admin" && !noShare && <button onClick={toggleShare} className={`flex items-center gap-2 mt-3 text-[13px]`} style={{ color: textCol }}>
             <span
               className="size-[16px] flex-none flex items-center justify-center rounded-[3px]"
               style={{ border: `1px solid ${share ? c.primary : isDark ? dk.border : c.border}`, backgroundColor: share ? c.primary : "transparent" }}
@@ -1749,13 +1769,15 @@ export function PromptEditor({
                   </button>
                 ))}
               </div>
-              <div className="text-[12.5px] mt-3 mb-1" style={{ color: isDark ? dk.text : c.darkBlue }}>הנחיות למשתמשים <span style={{ color: subCol }}>(לא חובה)</span></div>
+              {!notesField && <>
+              <div className="text-[12.5px] mt-3 mb-1" style={{ color: isDark ? dk.text : c.darkBlue }}>הנחיות שימוש <span style={{ color: subCol }}>(לא חובה)</span></div>
               <textarea
                 value={userNotes} onChange={(e) => setUserNotes(e.target.value)} rows={2}
                 placeholder="למשל: מתי כדאי להשתמש בפרומפט ומה למלא בשדות. ההנחיות מוצגות למשתמשים ולא נשלחות לצ'אט"
                 className="w-full outline-none text-[14px] leading-relaxed rounded-[4px] px-3 py-2 resize-y"
                 style={{ border: `1px solid ${line}`, backgroundColor: isDark ? dk.surface : "white", color: textCol }}
               />
+              </>}
             </div>
           )}
         </div>
@@ -1933,7 +1955,7 @@ export function PromptShare({
             ))}
           </div>
 
-          <div className="text-[13px] mt-4 mb-2" style={{ color: subCol }}>הנחיות למשתמשים <span>(לא חובה)</span></div>
+          <div className="text-[13px] mt-4 mb-2" style={{ color: subCol }}>הנחיות שימוש <span>(לא חובה)</span></div>
           <textarea
             value={userNotes} onChange={(e) => setUserNotes(e.target.value)} rows={2}
             placeholder="למשל: מתי כדאי להשתמש בפרומפט ומה למלא בשדות. ההנחיות מוצגות למשתמשים ולא נשלחות לצ'אט"

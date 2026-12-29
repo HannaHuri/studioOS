@@ -1288,7 +1288,7 @@ function ChatArea({ dev, lite, isDark, conversationKey, inUseName, onClearInUse,
       {notesShown && (
         <div className="rounded-[4px] px-3 py-2 text-[13px] leading-[1.5]" dir="rtl"
           style={{ backgroundColor: isDark ? "#243354" : "#f0f5ff", color: isDark ? dk.text : c.darkBlue, fontFamily: "Noto Sans Hebrew, Noto Sans, sans-serif" }}>
-          <span style={{ fontWeight: 600 }}>הנחיות למשתמשים:</span> {notesShown}
+          <span style={{ fontWeight: 600 }}>הנחיות שימוש:</span> {notesShown}
         </div>
       )}
       {inputExpanded && <div aria-hidden style={{ height: inputBoxH }} />}
