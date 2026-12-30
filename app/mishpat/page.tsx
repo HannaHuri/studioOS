@@ -3265,16 +3265,17 @@ export default function MishpatPage() {
   const [isPromptsOpen, setIsPromptsOpen] = useState(false);
   const [prompts, setPrompts] = useState<Prompt[]>(seedPrompts);
   const [libraryOpen, setLibraryOpen] = useState(false);
-  const [promptEdit, setPromptEdit] = useState<{ initial: Partial<Prompt> | null; mode: "new" | "edit" | "fork" | "fromMessage" | "admin" } | null>(null);
+  const [promptEdit, setPromptEdit] = useState<{ initial: Partial<Prompt> | null; mode: "new" | "edit" | "fork" | "fromMessage" | "admin"; copy?: boolean } | null>(null);
   const [promptShare, setPromptShare] = useState<(Partial<Prompt> & { body: string }) | null>(null);
   const [promptDelete, setPromptDelete] = useState<Prompt | null>(null);
   // An admin manages the library for everyone from the table's row menu: system prompt, edit the
   // original, delete with a confirmation (2026-12-20 meeting). No on/off switch: dev asked to keep it simple.
   const [adminDelete, setAdminDelete] = useState<Prompt | null>(null);
+  const [removeReason, setRemoveReason] = useState(""); // optional, shown to whoever kept the prompt
   const [adminSystem, setAdminSystem] = useState<Prompt | null>(null); // waiting on its confirmation
   // The prompts table (the documents screen's layout): a row opens its prompt in an editor to the
   // table's left, where the documents screen opens the PDF. `promptPane` is that editor.
-  const [promptPane, setPromptPane] = useState<{ initial: Partial<Prompt> | null; mode: "new" | "edit" | "fork" | "admin" } | null>(null);
+  const [promptPane, setPromptPane] = useState<{ initial: Partial<Prompt> | null; mode: "new" | "edit" | "fork" | "admin"; copy?: boolean } | null>(null);
   // the prompt last open in the editor: its row keeps a faint mark once the editor closes
   const [lastPromptId, setLastPromptId] = useState<string | null>(null);
   const paneId = promptPane?.initial?.id ?? null;
@@ -3504,11 +3505,12 @@ export default function MishpatPage() {
     document.body.style.userSelect = "none";
   };
   const promptPaneLive = promptPane?.initial?.id ? prompts.find((x) => x.id === promptPane.initial!.id) : undefined;
-  const promptPaneEl = promptPane && (promptPaneLive?.removed ? (
-    <PromptRemoved pane pr={promptPaneLive} isDark={isDark} onUnfav={() => unfavRemoved(promptPaneLive.id)} onClose={() => setPromptPane(null)} />
+  const promptPaneEl = promptPane && (promptPaneLive?.removed && !promptPane.copy ? (
+    <PromptRemoved pane pr={promptPaneLive} isDark={isDark} onUnfav={() => unfavRemoved(promptPaneLive.id)}
+      onFork={() => setPromptPane({ initial: promptPaneLive, mode: "fork", copy: true })} onClose={() => setPromptPane(null)} />
   ) : (
     <PromptEditor
-      key={`${promptPane.initial?.id ?? "new"}-${promptPane.mode}-${promptPane.initial?.parts ? "c" : "s"}`}
+      key={`${promptPane.initial?.id ?? "new"}-${promptPane.mode}-${promptPane.copy ? "copy" : ""}-${promptPane.initial?.parts ? "c" : "s"}`}
       pane
       isDark={isDark}
       initial={promptPane.initial}
@@ -3922,12 +3924,13 @@ export default function MishpatPage() {
           onRate={ratePrompt}
         />
       )}
-      {promptEdit?.initial?.removed && (
-        <PromptRemoved pr={promptEdit.initial as Prompt} isDark={isDark} onUnfav={() => unfavRemoved(promptEdit.initial!.id!)} onClose={() => setPromptEdit(null)} />
+      {promptEdit?.initial?.removed && !promptEdit.copy && (
+        <PromptRemoved pr={promptEdit.initial as Prompt} isDark={isDark} onUnfav={() => unfavRemoved(promptEdit.initial!.id!)}
+          onFork={() => setPromptEdit({ initial: promptEdit.initial, mode: "fork", copy: true })} onClose={() => setPromptEdit(null)} />
       )}
-      {promptEdit && !promptEdit.initial?.removed && (
+      {promptEdit && !(promptEdit.initial?.removed && !promptEdit.copy) && (
         <PromptEditor
-          key={promptEdit.initial?.id ?? promptEdit.mode}
+          key={`${promptEdit.initial?.id ?? promptEdit.mode}${promptEdit.copy ? "-copy" : ""}`}
           isDark={isDark}
           lite={lite}
           initial={promptEdit.initial}
@@ -3992,14 +3995,24 @@ export default function MishpatPage() {
           note={`הפרומפט ׳${adminDelete.name}׳ יימחק מהמאגר לכל המשתמשים. מי ששמר אותו במועדפים יראה שהוא הוסר. אי אפשר לבטל את הפעולה.`}
           confirmLabel="מחיקה"
           onConfirm={() => {
-            // kept, greyed, only for whoever saved or pinned it (Hanna, 2026-12-30)
-            setPrompts((prev) => prev.flatMap((x) => (x.id !== adminDelete.id ? [x] : x.fav || x.pinned ? [{ ...x, removed: true }] : [])));
+            // kept, greyed, only for whoever saved or pinned it, with the reason if one was given (Hanna, 2026-12-30)
+            const reason = removeReason.trim() || undefined;
+            setPrompts((prev) => prev.flatMap((x) => (x.id !== adminDelete.id ? [x] : x.fav || x.pinned ? [{ ...x, removed: true, removedReason: reason }] : [])));
             setPromptPane((p) => (p?.initial?.id === adminDelete.id ? null : p));
             setToast("הפרומפט נמחק מהמאגר");
-            setAdminDelete(null);
+            setAdminDelete(null); setRemoveReason("");
           }}
-          onClose={() => setAdminDelete(null)}
-        />
+          onClose={() => { setAdminDelete(null); setRemoveReason(""); }}
+        >
+          <div className="text-[13px] mt-4 mb-1" style={{ color: isDark ? dk.text : c.text }}>סיבת ההסרה <span style={{ color: isDark ? dk.textMuted : c.textLight }}>(לא חובה)</span></div>
+          <textarea
+            value={removeReason} onChange={(e) => setRemoveReason(e.target.value)} rows={2}
+            placeholder="למשל: הפרומפט מבוסס על נוסח חוק שתוקן"
+            className="w-full outline-none text-[14px] leading-relaxed rounded-[4px] px-3 py-2 resize-y"
+            style={{ border: `1px solid ${isDark ? dk.border : c.inputBorder}`, backgroundColor: isDark ? dk.input : "white", color: isDark ? dk.text : c.text }}
+          />
+          <div className="text-[12.5px] mt-1" style={{ color: isDark ? dk.textMuted : c.textLight }}>הסיבה תוצג למי ששמר את הפרומפט</div>
+        </PromptConfirm>
       )}
       {toast && (
         <div

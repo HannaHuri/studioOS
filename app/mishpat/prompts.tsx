@@ -56,6 +56,9 @@ export type Prompt = {
   // removed from the library (by an admin). Kept only for those who saved or pinned it, greyed and
   // read-only, so a favorite doesn't vanish without a word (Hanna, 2026-12-30)
   removed?: boolean;
+  removedReason?: string;  // the admin's optional reason, shown to whoever kept it
+  // a copy saved from a prompt that was removed: it can't be shared, or it would bring the prompt back
+  fromRemoved?: boolean;
   pinned?: number;         // my pin: when it was pinned. Pinned rows head the table, the last pinned first
 };
 
@@ -232,6 +235,7 @@ export const seedPrompts = (): Prompt[] => [
     name: "סיכום פרוטוקול דיון מקדמי",
     body: "סכם את פרוטוקול הדיון המקדמי: מי נכח, אילו טענות הועלו, אילו החלטות ניתנו ומה נקבע להמשך. הצג כל החלטה בשורה נפרדת.",
     source: "shared", author: "אורי בן דוד", authorRole: "עו״ד", fav: true, removed: true, stage: "קדם משפט",
+    removedReason: "נוסח חדש ומעודכן של הפרומפט נמצא במאגר בשם ״סיכום דיון מקדמי״.",
     tags: [], uses: 22, ratingSum: 70, ratingCount: 18, edited: "03/03/2025",
     userNotes: "מתאים לפרוטוקול של דיון אחד בכל פעם.",
   }),
@@ -837,7 +841,7 @@ export function RowMenu({ items, isDark, openAt }: { items: MenuItem[]; isDark: 
             backgroundColor: isDark ? dk.surface : "white", border: `1px solid ${isDark ? dk.border : c.border}`, fontFamily: FONT,
           }}
         >
-          {items.map(({ label, Icon, act, danger, section, tinted }, i) => (
+          {items.map(({ label, Icon, act, danger, section, tinted, off }, i) => (
             <Fragment key={label}>
               {section && (
                 <div
@@ -848,12 +852,16 @@ export function RowMenu({ items, isDark, openAt }: { items: MenuItem[]; isDark: 
                 </div>
               )}
               <button
-                onClick={(e) => { e.stopPropagation(); setAt(null); act(); }}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 text-[13px] hover:bg-black/5 transition-colors"
-                style={{ color: danger ? RED : isDark ? dk.text : c.text, borderTop: i && !section ? `1px solid ${tinted ? tintLine : line}` : undefined, backgroundColor: tinted ? tintBg : undefined }}
+                onClick={(e) => { e.stopPropagation(); if (off) return; setAt(null); act(); }}
+                aria-disabled={!!off}
+                className={`w-full flex items-start gap-2.5 px-3 py-2.5 text-[13px] transition-colors ${off ? "cursor-default" : "hover:bg-black/5"}`}
+                style={{ color: off ? (isDark ? dk.textMuted : c.textLight) : danger ? RED : isDark ? dk.text : c.text, borderTop: i && !section ? `1px solid ${tinted ? tintLine : line}` : undefined, backgroundColor: tinted ? tintBg : undefined }}
               >
-                <Icon size={15} className="flex-none" />
-                <span className="flex-1 text-right">{label}</span>
+                <span className="flex-none" style={{ marginTop: "1px" }}><Icon size={15} /></span>
+                <span className="flex-1 text-right">
+                  {label}
+                  {off && <span className="block text-[12px] mt-0.5 leading-snug" style={{ maxWidth: "200px" }}>{off}</span>}
+                </span>
               </button>
             </Fragment>
           ))}
@@ -1039,6 +1047,7 @@ export type MenuItem = {
   danger?: boolean;
   section?: string; // a grey heading, with a line above it, opens a group of items
   tinted?: boolean; // on a grey background: the admin's actions on the whole library
+  off?: string;     // shown but unavailable: the grey line under it says why (dev, 2026-12-30)
 };
 // What an admin can do to any prompt in the library, for everyone (2026-12-20 meeting)
 export type AdminActions = { onSystem: (p: Prompt) => void; onEdit: (p: Prompt) => void; onDelete: (p: Prompt) => void };
@@ -1063,7 +1072,7 @@ export const menuFor = (
   { label: pr.fav ? "הסרה מהמועדפים" : "שמירה במועדפים", Icon: Bookmark, act: () => onFav(pr.id) },
   ...(onPin ? [{ label: pr.pinned ? "ביטול נעיצה" : "נעיצה למעלה", Icon: pr.pinned ? PinOff : Pin, act: () => onPin(pr.id) }] : []),
   { label: pr.source === "mine" ? "עריכה" : "עריכה ושמירה כשלי", Icon: Pencil, act: () => onEdit(pr) },
-  ...(pr.source === "mine" ? [{ label: "שיתוף", Icon: FolderUsers, act: () => onShare(pr) }] : []),
+  ...(pr.source === "mine" ? [{ label: "שיתוף", Icon: FolderUsers, act: () => onShare(pr), ...(pr.fromRemoved ? { off: "אי אפשר לשתף: הפרומפט המקורי הוסר מהמאגר" } : {}) }] : []),
   ...(pr.source === "mine" || pr.author === ME
     ? [{ label: pr.source === "mine" ? "מחיקה" : "הסרה משיתוף", Icon: Trash2, act: () => onDelete(pr), danger: true }]
     : []),
@@ -1481,6 +1490,7 @@ export function PromptEditor({
   // No sharing in the window that makes the copy; once it's saved and edited it is theirs to share,
   // from the row menu or its editing (Hanna with dev, 2026-12-30)
   const noShare = mode === "fork";
+  const shareOff = mode === "edit" && !!initial?.fromRemoved;
   const [hits, setHits] = useState<Hit[]>([]);
   const [kept, setKept] = useState<Set<number>>(new Set());
   const [preShare, setPreShare] = useState<string | null>(null);   // the text as it was before the swap
@@ -1488,7 +1498,8 @@ export function PromptEditor({
   // the chat is there to be saved, so its buttons are live from the start.
   const snapshot = JSON.stringify({ name, body, parts, guidelines, caseType, matter, stage, court, share, anon, favNew, userNotes });
   const [startSnapshot] = useState(snapshot);
-  const untouched = mode !== "fromMessage" && snapshot === startSnapshot;
+  // a copy of a removed prompt is there to be saved as it is, so its buttons are live from the start
+  const untouched = mode !== "fromMessage" && !(mode === "fork" && initial?.removed) && snapshot === startSnapshot;
 
   const toggleShare = () => {
     if (lite) { setShare((v) => !v); return; }
@@ -1547,7 +1558,8 @@ export function PromptEditor({
         ratingSum: 0, ratingCount: 0, myRating: null,
       } as Prompt),
       caseType, matter, stage, court,
-      ...(mode === "fork" ? { basedOn: initial?.name, copyOf: initial?.source === "shared" ? "shared" as const : "system" as const } : {}),
+      ...(mode === "fork" ? { basedOn: initial?.name, copyOf: initial?.source === "shared" ? "shared" as const : "system" as const, ...(initial?.removed ? { fromRemoved: true } : {}) } : {}),
+      removed: undefined, removedReason: undefined,
       name: name.trim(), tags: [], edited: today(),
       body: cleanParts ? partsToText(cleanParts, guidelines) : body.trim(),
       parts: cleanParts,
@@ -1653,13 +1665,13 @@ export function PromptEditor({
             <span>השינויים יופיעו אצל כל המשתמשים.</span>
           </div>
         )}
-        {mode === "fork" && !untouched && (
+        {mode === "fork" && (!untouched || initial?.removed) && (
           <div
             className="mx-6 mb-3 px-3 py-2 rounded-[4px] text-[12.5px] leading-relaxed flex items-start gap-2"
             style={{ backgroundColor: isDark ? "#243354" : "#f0f5ff", color: isDark ? dk.text : c.darkBlue }}
           >
             <Info size={14} className="flex-none" style={{ marginTop: "2px" }} />
-            <span>הפרומפט המקורי נשאר במאגר כפי שהוא. נשמור בנוסף גם עותק שלך.</span>
+            <span>{initial?.removed ? "הפרומפט המקורי הוסר מהמאגר. העותק יישמר אצלך, ולא יהיה אפשר לשתף אותו." : "הפרומפט המקורי נשאר במאגר כפי שהוא. נשמור בנוסף גם עותק שלך."}</span>
           </div>
         )}
 
@@ -1749,7 +1761,13 @@ export function PromptEditor({
               פרומפט מועדף
             </button>
           )}
-          {mode !== "admin" && !noShare && <button onClick={toggleShare} className={`flex items-center gap-2 mt-3 text-[13px]`} style={{ color: textCol }}>
+          {shareOff && (
+            <div className="flex items-center gap-2 mt-3 text-[13px]" style={{ color: subCol }}>
+              <Info size={15} className="flex-none" />
+              אי אפשר לשתף: הפרומפט המקורי הוסר מהמאגר
+            </div>
+          )}
+          {mode !== "admin" && !noShare && !shareOff && <button onClick={toggleShare} className={`flex items-center gap-2 mt-3 text-[13px]`} style={{ color: textCol }}>
             <span
               className="size-[16px] flex-none flex items-center justify-center rounded-[3px]"
               style={{ border: `1px solid ${share ? c.primary : isDark ? dk.border : c.border}`, backgroundColor: share ? c.primary : "transparent" }}
@@ -1859,8 +1877,8 @@ export function PromptEditor({
 
 // ── Removed from the library ───────────────────────────────────────────────
 // A favorite that an admin removed: read-only, with why it can't be used, and a way to let it go.
-export function PromptRemoved({ pr, isDark, pane, onUnfav, onClose }: {
-  pr: Prompt; isDark: boolean; pane?: boolean; onUnfav: () => void; onClose: () => void;
+export function PromptRemoved({ pr, isDark, pane, onUnfav, onFork, onClose }: {
+  pr: Prompt; isDark: boolean; pane?: boolean; onUnfav: () => void; onFork: () => void; onClose: () => void;
 }) {
   const surface = isDark ? dk.surface : "white";
   const textCol = isDark ? dk.text : c.text;
@@ -1876,7 +1894,10 @@ export function PromptRemoved({ pr, isDark, pane, onUnfav, onClose }: {
       </div>
       <div className="mx-6 mb-3 px-3 py-2 rounded-[4px] text-[12.5px] leading-relaxed flex items-start gap-2" style={{ backgroundColor: well, color: textCol }}>
         <Info size={14} className="flex-none" style={{ marginTop: "2px", color: subCol }} />
-        <span>הפרומפט הוסר מהמאגר ואי אפשר להשתמש בו.</span>
+        <span>
+          הפרומפט הוסר מהמאגר ואי אפשר להשתמש בו.
+          {pr.removedReason && <span className="block mt-0.5"><span style={{ fontWeight: 600 }}>סיבת ההסרה:</span> {pr.removedReason}</span>}
+        </span>
       </div>
       <div className="px-6 pb-2 text-[16px]" style={{ color: subCol }}>{pr.name}</div>
       <div className="mx-6 mb-3 px-3 py-2.5 rounded-[4px] text-[14.5px] leading-relaxed whitespace-pre-wrap"
@@ -1891,8 +1912,9 @@ export function PromptRemoved({ pr, isDark, pane, onUnfav, onClose }: {
   );
   const footer = (
     <div className="flex items-center justify-end gap-2 px-6 py-4" style={pane ? { borderTop: `1px solid ${isDark ? dk.border : "#eef2f7"}` } : undefined}>
-      <button onClick={onClose} className="h-9 px-4 rounded-[4px] text-[14px] transition-colors hover:bg-black/5" style={{ border: `1px solid ${isDark ? dk.border : c.border}`, color: textCol }}>
-        סגירה
+      {/* secondary, outlined in blue like the library's other secondary buttons */}
+      <button onClick={onFork} className="h-9 px-4 rounded-[4px] text-[14px] transition-colors hover:bg-black/5" style={{ border: `1px solid ${c.primary}`, color: c.primary }}>
+        שמירה כשלי
       </button>
       {pr.fav && (
         <button onClick={onUnfav} className="h-9 px-4 rounded-[4px] text-[14px] transition-opacity hover:opacity-90" style={{ backgroundColor: c.primary, color: "white" }}>
@@ -2068,9 +2090,10 @@ export function PromptShare({
 
 // ── Confirm removing a prompt / withdrawing a share ────────────────────────
 export function PromptConfirm({
-  isDark, title, note, confirmLabel, onConfirm, onClose, safe, warn,
+  isDark, title, note, confirmLabel, onConfirm, onClose, safe, warn, children,
 }: {
   isDark: boolean; title: string; note: string; confirmLabel: string; onConfirm: () => void; onClose: () => void;
+  children?: ReactNode; // anything to fill in before confirming, under the note
   safe?: boolean; // nothing is lost, so the button is the ordinary blue rather than red
   warn?: boolean; // the button stays blue, and a "!" beside the title says something will be lost
 }) {
@@ -2089,6 +2112,7 @@ export function PromptConfirm({
           {title}
         </div>
         <div className="text-[15px] mt-2 leading-relaxed" style={{ color: subCol }}>{note}</div>
+        {children}
         <div className="flex items-center justify-end gap-2 mt-5">
           <button onClick={onClose} className="h-9 px-4 rounded-[4px] text-[14px] transition-colors hover:bg-black/5" style={{ border: `1px solid ${isDark ? dk.border : c.border}`, color: textCol }}>
             ביטול

@@ -553,6 +553,13 @@ export function PromptTablePanel({
           </div>
         );
       case "content":
+        // removed from the library: the name stays readable and the text gives way to a tag (Hanna, 2026-12-30)
+        if (pr.removed) return (
+          <div key={k} className="px-1.5 min-w-0 flex items-center"
+            onMouseEnter={(e) => setTip({ title: "הוסר מהמאגר", text: pr.removedReason ?? "לחיצה פותחת את הפרומפט לקריאה", x: e.clientX, y: e.clientY })} onMouseLeave={() => setTip(null)}>
+            <span className="h-5 px-1.5 rounded-[4px] text-[11.5px] leading-5 whitespace-nowrap" style={{ backgroundColor: isDark ? dk.input : "#eef0f4", color: subCol }}>הוסר מהמאגר</span>
+          </div>
+        );
         // one line, cut, or up to six with the wrap toggle (a detailed prompt runs far longer); the whole
         // text in the documents table's large tooltip (/lab's תקציר)
         return (
@@ -755,10 +762,8 @@ export function PromptTablePanel({
                 {/* the name alone; the text is in the תוכן column */}
                 <div className="min-w-0 text-right px-1.5 py-2 flex items-center gap-1.5">
                   {/* a touch heavier than the cells; its text shows on hover, as in the תוכן column */}
-                  <span className="text-[14px] font-normal truncate" style={{ color: active ? c.primary : pr.removed ? subCol : textCol }}
+                  <span className="text-[14px] font-normal truncate" style={{ color: active ? c.primary : textCol }}
                     onMouseEnter={(e) => setTip({ title: pr.name, text: pr.body, x: e.clientX, y: e.clientY })} onMouseLeave={() => setTip(null)}>{pr.name}</span>
-                  {/* removed from the library: grey, with a tag, instead of a strike-through that's hard to read through */}
-                  {pr.removed && <span className="flex-none h-5 px-1.5 rounded-[4px] text-[11.5px] leading-5 whitespace-nowrap" style={{ backgroundColor: isDark ? dk.input : "#eef0f4", color: subCol }}>הוסר מהמאגר</span>}
                   {/* why it is at the top */}
                   {pr.pinned && <span className="flex-none flex" style={{ color: subCol, transform: "translateY(1.5px)" }} title="נעוץ למעלה"><Pin size={13} fill="currentColor" /></span>}
                 </div>
