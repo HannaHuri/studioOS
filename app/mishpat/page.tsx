@@ -18,7 +18,7 @@ import {
   type ProofKinds, type ProofRun, type RunStep,
 } from "./proofread";
 import {
-  PromptsPanel, PromptLibrary, PromptEditor, PromptShare, PromptConfirm, QuestionActions, FolderUsers,
+  PromptsPanel, PromptLibrary, PromptEditor, PromptRemoved, PromptShare, PromptConfirm, QuestionActions, FolderUsers,
   seedPrompts, fieldsOf, EXAMPLE_FIELD, FIELD_RE, ME, MY_ROLE, type Prompt,
 } from "./prompts";
 import { partsToText, type CaseDocOption, type PromptPart } from "./complexPrompt";
@@ -3381,9 +3381,15 @@ export default function MishpatPage() {
   };
   // using a prompt puts it straight into the input, where it's checked and edited before it's sent
   // (with the editor beside the table, the chat floats as a bar, so it opens to show it)
-  const openUse = (pr: Prompt) => { applyPrompt(pr); setChatMin(false); };
-  const toggleFav = (id: string) => setPrompts((prev) => prev.map((x) => (x.id === id ? { ...x, fav: !x.fav } : x)));
-  const togglePin = (id: string) => setPrompts((prev) => prev.map((x) => (x.id === id ? { ...x, pinned: x.pinned ? undefined : Date.now() } : x)));
+  const openUse = (pr: Prompt) => { if (pr.removed) { openPromptPane(pr); return; } applyPrompt(pr); setChatMin(false); };
+  // a prompt removed from the library stays only while it's saved or pinned; letting go of both drops it
+  const toggleFav = (id: string) => setPrompts((prev) => prev.flatMap((x) => (x.id !== id ? [x] : x.removed && x.fav && !x.pinned ? [] : [{ ...x, fav: !x.fav }])));
+  const togglePin = (id: string) => setPrompts((prev) => prev.flatMap((x) => (x.id !== id ? [x] : x.removed && x.pinned && !x.fav ? [] : [{ ...x, pinned: x.pinned ? undefined : Date.now() }])));
+  const unfavRemoved = (id: string) => {
+    setPrompts((prev) => prev.flatMap((x) => (x.id !== id ? [x] : x.pinned ? [{ ...x, fav: false }] : [])));
+    setPromptPane(null); setPromptEdit(null);
+    setToast("הפרומפט הוסר מהמועדפים");
+  };
   // A rating is cast once: there is no second click to change it, so the stars lock after the first.
   const ratePrompt = (id: string, n: number) =>
     setPrompts((prev) => prev.map((x) => (x.id === id && x.myRating === null
@@ -3498,7 +3504,9 @@ export default function MishpatPage() {
     document.body.style.userSelect = "none";
   };
   const promptPaneLive = promptPane?.initial?.id ? prompts.find((x) => x.id === promptPane.initial!.id) : undefined;
-  const promptPaneEl = promptPane && (
+  const promptPaneEl = promptPane && (promptPaneLive?.removed ? (
+    <PromptRemoved pane pr={promptPaneLive} isDark={isDark} onUnfav={() => unfavRemoved(promptPaneLive.id)} onClose={() => setPromptPane(null)} />
+  ) : (
     <PromptEditor
       key={`${promptPane.initial?.id ?? "new"}-${promptPane.mode}-${promptPane.initial?.parts ? "c" : "s"}`}
       pane
@@ -3513,7 +3521,7 @@ export default function MishpatPage() {
       onToggleExpand={() => setPromptPaneWide((v) => !v)}
       onRate={promptPaneLive ? (n) => ratePrompt(promptPaneLive.id, n) : undefined}
     />
-  );
+  ));
   const startPromptsResize = (e: React.MouseEvent) => {
     e.preventDefault();
     setPromptsResizing(true);
@@ -3914,7 +3922,10 @@ export default function MishpatPage() {
           onRate={ratePrompt}
         />
       )}
-      {promptEdit && (
+      {promptEdit?.initial?.removed && (
+        <PromptRemoved pr={promptEdit.initial as Prompt} isDark={isDark} onUnfav={() => unfavRemoved(promptEdit.initial!.id!)} onClose={() => setPromptEdit(null)} />
+      )}
+      {promptEdit && !promptEdit.initial?.removed && (
         <PromptEditor
           key={promptEdit.initial?.id ?? promptEdit.mode}
           isDark={isDark}
@@ -3978,10 +3989,11 @@ export default function MishpatPage() {
         <PromptConfirm
           isDark={isDark}
           title="למחוק את הפרומפט מהמאגר?"
-          note={`הפרומפט ׳${adminDelete.name}׳ יימחק לכל המשתמשים, גם אצל מי ששמר אותו במועדפים. אי אפשר לבטל את הפעולה.`}
+          note={`הפרומפט ׳${adminDelete.name}׳ יימחק מהמאגר לכל המשתמשים. מי ששמר אותו במועדפים יראה שהוא הוסר. אי אפשר לבטל את הפעולה.`}
           confirmLabel="מחיקה"
           onConfirm={() => {
-            setPrompts((prev) => prev.filter((x) => x.id !== adminDelete.id));
+            // kept, greyed, only for whoever saved or pinned it (Hanna, 2026-12-30)
+            setPrompts((prev) => prev.flatMap((x) => (x.id !== adminDelete.id ? [x] : x.fav || x.pinned ? [{ ...x, removed: true }] : [])));
             setPromptPane((p) => (p?.initial?.id === adminDelete.id ? null : p));
             setToast("הפרומפט נמחק מהמאגר");
             setAdminDelete(null);

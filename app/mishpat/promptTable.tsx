@@ -739,9 +739,9 @@ export function PromptTablePanel({
             return (
               <div
                 key={pr.id}
-                onClick={() => onUse(pr)}
+                onClick={() => (pr.removed ? onOpen(pr) : onUse(pr))}
                 onContextMenu={(e) => { e.preventDefault(); setCtxMenu((v) => ({ id: pr.id, x: e.clientX, y: e.clientY, n: (v?.n ?? 0) + 1 })); }}
-                title="לחיצה מכניסה את הפרומפט לצ'אט"
+                title={pr.removed ? "הפרומפט הוסר מהמאגר. לחיצה פותחת אותו לקריאה" : "לחיצה מכניסה את הפרומפט לצ'אט"}
                 className="group relative grid items-center cursor-pointer transition-colors"
                 style={{ gridTemplateColumns: cols, minHeight: "44px", borderBottom: `1px solid ${rowLine}`, backgroundColor: active ? activeBg : lastId === pr.id ? lastBg : surface }}
                 onMouseEnter={(e) => { if (!active) e.currentTarget.style.backgroundColor = isDark ? "rgba(255,255,255,0.03)" : "#f7f9fc"; }}
@@ -755,8 +755,10 @@ export function PromptTablePanel({
                 {/* the name alone; the text is in the תוכן column */}
                 <div className="min-w-0 text-right px-1.5 py-2 flex items-center gap-1.5">
                   {/* a touch heavier than the cells; its text shows on hover, as in the תוכן column */}
-                  <span className="text-[14px] font-normal truncate" style={{ color: active ? c.primary : textCol }}
+                  <span className="text-[14px] font-normal truncate" style={{ color: active ? c.primary : pr.removed ? subCol : textCol }}
                     onMouseEnter={(e) => setTip({ title: pr.name, text: pr.body, x: e.clientX, y: e.clientY })} onMouseLeave={() => setTip(null)}>{pr.name}</span>
+                  {/* removed from the library: grey, with a tag, instead of a strike-through that's hard to read through */}
+                  {pr.removed && <span className="flex-none h-5 px-1.5 rounded-[4px] text-[11.5px] leading-5 whitespace-nowrap" style={{ backgroundColor: isDark ? dk.input : "#eef0f4", color: subCol }}>הוסר מהמאגר</span>}
                   {/* why it is at the top */}
                   {pr.pinned && <span className="flex-none flex" style={{ color: subCol, transform: "translateY(1.5px)" }} title="נעוץ למעלה"><Pin size={13} fill="currentColor" /></span>}
                 </div>
