@@ -4005,7 +4005,7 @@ export default function MishpatPage() {
           onClose={() => { setAdminDelete(null); setRemoveReason(""); }}
         >
           {/* apart from the warning: what those who kept it will see (Hanna, 2026-12-30) */}
-          <div className="text-[15px] mt-3 leading-relaxed" style={{ color: isDark ? dk.textMuted : c.textLight }}>מי ששמר אותו במועדפים יראה שהוא הוסר, ואת הסיבה אם תכתבו אותה.</div>
+          <div className="text-[15px] mt-3 leading-relaxed" style={{ color: isDark ? dk.textMuted : c.textLight }}>מי ששמר אותו במועדפים יראה שהוא הוסר. אפשר גם לציין את הסיבה:</div>
           <div className="text-[13px] mt-3 mb-1" style={{ color: isDark ? dk.text : c.text }}>סיבת ההסרה <span style={{ color: isDark ? dk.textMuted : c.textLight }}>(לא חובה)</span></div>
           <textarea
             value={removeReason} onChange={(e) => setRemoveReason(e.target.value)} rows={2}
