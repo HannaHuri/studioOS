@@ -2087,11 +2087,10 @@ export function PromptShare({
 
 // ── Confirm removing a prompt / withdrawing a share ────────────────────────
 export function PromptConfirm({
-  isDark, title, note, confirmLabel, onConfirm, onClose, safe, warn, children, plain,
+  isDark, title, note, confirmLabel, onConfirm, onClose, safe, warn, children,
 }: {
   isDark: boolean; title: string; note: string; confirmLabel: string; onConfirm: () => void; onClose: () => void;
   children?: ReactNode; // anything to fill in before confirming, under the note
-  plain?: boolean;      // the note in the regular text colour: it has to be read (Hanna, 2026-12-30)
   safe?: boolean; // nothing is lost, so the button is the ordinary blue rather than red
   warn?: boolean; // the button stays blue, and a "!" beside the title says something will be lost
 }) {
@@ -2109,7 +2108,7 @@ export function PromptConfirm({
           {warn && <TriangleAlert size={20} style={{ color: isDark ? dk.textMuted : c.iconGray, flexShrink: 0 }} />}
           {title}
         </div>
-        <div className="text-[15px] mt-2 leading-relaxed" style={{ color: plain ? textCol : subCol }}>{note}</div>
+        <div className="text-[15px] mt-2 leading-relaxed" style={{ color: textCol }}>{note}</div>
         {children}
         <div className="flex items-center justify-end gap-2 mt-5">
           <button onClick={onClose} className="h-9 px-4 rounded-[4px] text-[14px] transition-colors hover:bg-black/5" style={{ border: `1px solid ${isDark ? dk.border : c.border}`, color: textCol }}>
