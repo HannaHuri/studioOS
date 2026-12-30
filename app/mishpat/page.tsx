@@ -18,7 +18,7 @@ import {
   type ProofKinds, type ProofRun, type RunStep,
 } from "./proofread";
 import {
-  PromptsPanel, PromptLibrary, PromptEditor, PromptShare, PromptConfirm, QuestionActions, FolderUsers,
+  PromptsPanel, PromptLibrary, PromptEditor, PromptRemoved, PromptShare, PromptConfirm, QuestionActions, FolderUsers,
   seedPrompts, fieldsOf, EXAMPLE_FIELD, FIELD_RE, ME, MY_ROLE, type Prompt,
 } from "./prompts";
 import { partsToText, type CaseDocOption, type PromptPart } from "./complexPrompt";
@@ -3265,16 +3265,17 @@ export default function MishpatPage() {
   const [isPromptsOpen, setIsPromptsOpen] = useState(false);
   const [prompts, setPrompts] = useState<Prompt[]>(seedPrompts);
   const [libraryOpen, setLibraryOpen] = useState(false);
-  const [promptEdit, setPromptEdit] = useState<{ initial: Partial<Prompt> | null; mode: "new" | "edit" | "fork" | "fromMessage" | "admin" } | null>(null);
+  const [promptEdit, setPromptEdit] = useState<{ initial: Partial<Prompt> | null; mode: "new" | "edit" | "fork" | "fromMessage" | "admin"; copy?: boolean } | null>(null);
   const [promptShare, setPromptShare] = useState<(Partial<Prompt> & { body: string }) | null>(null);
   const [promptDelete, setPromptDelete] = useState<Prompt | null>(null);
   // An admin manages the library for everyone from the table's row menu: system prompt, edit the
   // original, delete with a confirmation (2026-12-20 meeting). No on/off switch: dev asked to keep it simple.
   const [adminDelete, setAdminDelete] = useState<Prompt | null>(null);
+  const [removeReason, setRemoveReason] = useState(""); // optional, shown to whoever kept the prompt
   const [adminSystem, setAdminSystem] = useState<Prompt | null>(null); // waiting on its confirmation
   // The prompts table (the documents screen's layout): a row opens its prompt in an editor to the
   // table's left, where the documents screen opens the PDF. `promptPane` is that editor.
-  const [promptPane, setPromptPane] = useState<{ initial: Partial<Prompt> | null; mode: "new" | "edit" | "fork" | "admin" } | null>(null);
+  const [promptPane, setPromptPane] = useState<{ initial: Partial<Prompt> | null; mode: "new" | "edit" | "fork" | "admin"; copy?: boolean } | null>(null);
   // the prompt last open in the editor: its row keeps a faint mark once the editor closes
   const [lastPromptId, setLastPromptId] = useState<string | null>(null);
   const paneId = promptPane?.initial?.id ?? null;
@@ -3381,9 +3382,15 @@ export default function MishpatPage() {
   };
   // using a prompt puts it straight into the input, where it's checked and edited before it's sent
   // (with the editor beside the table, the chat floats as a bar, so it opens to show it)
-  const openUse = (pr: Prompt) => { applyPrompt(pr); setChatMin(false); };
-  const toggleFav = (id: string) => setPrompts((prev) => prev.map((x) => (x.id === id ? { ...x, fav: !x.fav } : x)));
-  const togglePin = (id: string) => setPrompts((prev) => prev.map((x) => (x.id === id ? { ...x, pinned: x.pinned ? undefined : Date.now() } : x)));
+  const openUse = (pr: Prompt) => { if (pr.removed) { openPromptPane(pr); return; } applyPrompt(pr); setChatMin(false); };
+  // a prompt removed from the library stays only while it's saved or pinned; letting go of both drops it
+  const toggleFav = (id: string) => setPrompts((prev) => prev.flatMap((x) => (x.id !== id ? [x] : x.removed && x.fav && !x.pinned ? [] : [{ ...x, fav: !x.fav }])));
+  const togglePin = (id: string) => setPrompts((prev) => prev.flatMap((x) => (x.id !== id ? [x] : x.removed && x.pinned && !x.fav ? [] : [{ ...x, pinned: x.pinned ? undefined : Date.now() }])));
+  const unfavRemoved = (id: string) => {
+    setPrompts((prev) => prev.flatMap((x) => (x.id !== id ? [x] : x.pinned ? [{ ...x, fav: false }] : [])));
+    setPromptPane(null); setPromptEdit(null);
+    setToast("הפרומפט הוסר מהמועדפים");
+  };
   // A rating is cast once: there is no second click to change it, so the stars lock after the first.
   const ratePrompt = (id: string, n: number) =>
     setPrompts((prev) => prev.map((x) => (x.id === id && x.myRating === null
@@ -3498,9 +3505,12 @@ export default function MishpatPage() {
     document.body.style.userSelect = "none";
   };
   const promptPaneLive = promptPane?.initial?.id ? prompts.find((x) => x.id === promptPane.initial!.id) : undefined;
-  const promptPaneEl = promptPane && (
+  const promptPaneEl = promptPane && (promptPaneLive?.removed && !promptPane.copy ? (
+    <PromptRemoved pane pr={promptPaneLive} isDark={isDark} onUnfav={() => unfavRemoved(promptPaneLive.id)}
+      onFork={() => setPromptPane({ initial: promptPaneLive, mode: "fork", copy: true })} onClose={() => setPromptPane(null)} />
+  ) : (
     <PromptEditor
-      key={`${promptPane.initial?.id ?? "new"}-${promptPane.mode}-${promptPane.initial?.parts ? "c" : "s"}`}
+      key={`${promptPane.initial?.id ?? "new"}-${promptPane.mode}-${promptPane.copy ? "copy" : ""}-${promptPane.initial?.parts ? "c" : "s"}`}
       pane
       isDark={isDark}
       initial={promptPane.initial}
@@ -3513,7 +3523,7 @@ export default function MishpatPage() {
       onToggleExpand={() => setPromptPaneWide((v) => !v)}
       onRate={promptPaneLive ? (n) => ratePrompt(promptPaneLive.id, n) : undefined}
     />
-  );
+  ));
   const startPromptsResize = (e: React.MouseEvent) => {
     e.preventDefault();
     setPromptsResizing(true);
@@ -3914,9 +3924,13 @@ export default function MishpatPage() {
           onRate={ratePrompt}
         />
       )}
-      {promptEdit && (
+      {promptEdit?.initial?.removed && !promptEdit.copy && (
+        <PromptRemoved pr={promptEdit.initial as Prompt} isDark={isDark} onUnfav={() => unfavRemoved(promptEdit.initial!.id!)}
+          onFork={() => setPromptEdit({ initial: promptEdit.initial, mode: "fork", copy: true })} onClose={() => setPromptEdit(null)} />
+      )}
+      {promptEdit && !(promptEdit.initial?.removed && !promptEdit.copy) && (
         <PromptEditor
-          key={promptEdit.initial?.id ?? promptEdit.mode}
+          key={`${promptEdit.initial?.id ?? promptEdit.mode}${promptEdit.copy ? "-copy" : ""}`}
           isDark={isDark}
           lite={lite}
           initial={promptEdit.initial}
@@ -3978,16 +3992,28 @@ export default function MishpatPage() {
         <PromptConfirm
           isDark={isDark}
           title="למחוק את הפרומפט מהמאגר?"
-          note={`הפרומפט ׳${adminDelete.name}׳ יימחק לכל המשתמשים, גם אצל מי ששמר אותו במועדפים. אי אפשר לבטל את הפעולה.`}
+          note={`׳${adminDelete.name}׳ יימחק מהמאגר לכל המשתמשים.`}
           confirmLabel="מחיקה"
           onConfirm={() => {
-            setPrompts((prev) => prev.filter((x) => x.id !== adminDelete.id));
+            // kept, greyed, only for whoever saved or pinned it, with the reason if one was given (Hanna, 2026-12-30)
+            const reason = removeReason.trim() || undefined;
+            setPrompts((prev) => prev.flatMap((x) => (x.id !== adminDelete.id ? [x] : x.fav || x.pinned ? [{ ...x, removed: true, removedReason: reason }] : [])));
             setPromptPane((p) => (p?.initial?.id === adminDelete.id ? null : p));
             setToast("הפרומפט נמחק מהמאגר");
-            setAdminDelete(null);
+            setAdminDelete(null); setRemoveReason("");
           }}
-          onClose={() => setAdminDelete(null)}
-        />
+          onClose={() => { setAdminDelete(null); setRemoveReason(""); }}
+        >
+          {/* apart from the warning: what those who kept it will see (Hanna, 2026-12-30) */}
+          <div className="text-[15px] mt-3 leading-relaxed" style={{ color: isDark ? dk.text : c.text }}>מי ששמר אותו במועדפים יראה שהוא הוסר. אפשר גם לציין את הסיבה:</div>
+          <div className="text-[13px] mt-3 mb-1" style={{ color: isDark ? dk.text : c.text }}>סיבת ההסרה <span style={{ color: isDark ? dk.textMuted : c.textLight }}>(לא חובה)</span></div>
+          <textarea
+            value={removeReason} onChange={(e) => setRemoveReason(e.target.value)} rows={2}
+            placeholder="למשל: הפרומפט מבוסס על נוסח חוק שתוקן"
+            className="w-full outline-none text-[14px] leading-relaxed rounded-[4px] px-3 py-2 resize-y"
+            style={{ border: `1px solid ${isDark ? dk.border : c.inputBorder}`, backgroundColor: isDark ? dk.input : "white", color: isDark ? dk.text : c.text }}
+          />
+        </PromptConfirm>
       )}
       {toast && (
         <div

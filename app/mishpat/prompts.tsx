@@ -42,8 +42,7 @@ export type Prompt = {
   authorRole?: string;     // כב׳ / עו״ד — shown after the name, never sorted on
   fav: boolean;            // my flag — separate from source
   basedOn?: string;        // the prompt this was forked from, kept for orientation only
-  // whose prompt the copy was made from. A copy of a shared or system prompt can't be shared
-  // again with everyone: it isn't the copier's to pass on (Hanna, 2026-12-29)
+  // whose prompt the copy was made from: a copy keeps the original's usage notes in its own field
   copyOf?: "shared" | "system";
   caseType: string; matter: string; stage: string; court: string;
   tags: string[];
@@ -54,6 +53,12 @@ export type Prompt = {
   parts?: PromptPart[];    // set = a פרומפט מורכב; body then holds the parts as text
   guidelines?: string;     // a detailed prompt's general instructions, for all its parts
   userNotes?: string;      // a shared prompt's notes for the people who use it — shown, never sent to the chat
+  // removed from the library (by an admin). Kept only for those who saved or pinned it, greyed and
+  // read-only, so a favorite doesn't vanish without a word (Hanna, 2026-12-30)
+  removed?: boolean;
+  removedReason?: string;  // the admin's optional reason, shown to whoever kept it
+  // a copy saved from a prompt that was removed: it can't be shared, or it would bring the prompt back
+  fromRemoved?: boolean;
   pinned?: number;         // my pin: when it was pinned. Pinned rows head the table, the last pinned first
 };
 
@@ -225,6 +230,14 @@ export const seedPrompts = (): Prompt[] => [
     source: "mine", fav: true, basedOn: "סיכום חוות דעת רפואית", copyOf: "system",
     caseType: "נזקי גוף", matter: "רשלנות רפואית", stage: "הוכחות", court: "מחוזי",
     tags: ["מומחים"], uses: 31, ratingSum: 0, ratingCount: 0, edited: "24/02/2025",
+  }),
+  p({
+    name: "סיכום פרוטוקול דיון מקדמי",
+    body: "סכם את פרוטוקול הדיון המקדמי: מי נכח, אילו טענות הועלו, אילו החלטות ניתנו ומה נקבע להמשך. הצג כל החלטה בשורה נפרדת.",
+    source: "shared", author: "אורי בן דוד", authorRole: "עו״ד", fav: true, removed: true, stage: "קדם משפט",
+    removedReason: "נוסח חדש ומעודכן של הפרומפט נמצא במאגר בשם ״סיכום דיון מקדמי״.",
+    tags: [], uses: 22, ratingSum: 70, ratingCount: 18, edited: "03/03/2025",
+    userNotes: "מתאים לפרוטוקול של דיון אחד בכל פעם.",
   }),
   p({
     name: "מכתב תזכורת לצדדים",
@@ -828,7 +841,7 @@ export function RowMenu({ items, isDark, openAt }: { items: MenuItem[]; isDark: 
             backgroundColor: isDark ? dk.surface : "white", border: `1px solid ${isDark ? dk.border : c.border}`, fontFamily: FONT,
           }}
         >
-          {items.map(({ label, Icon, act, danger, section, tinted }, i) => (
+          {items.map(({ label, Icon, act, danger, section, tinted, off }, i) => (
             <Fragment key={label}>
               {section && (
                 <div
@@ -839,9 +852,10 @@ export function RowMenu({ items, isDark, openAt }: { items: MenuItem[]; isDark: 
                 </div>
               )}
               <button
-                onClick={(e) => { e.stopPropagation(); setAt(null); act(); }}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 text-[13px] hover:bg-black/5 transition-colors"
-                style={{ color: danger ? RED : isDark ? dk.text : c.text, borderTop: i && !section ? `1px solid ${tinted ? tintLine : line}` : undefined, backgroundColor: tinted ? tintBg : undefined }}
+                onClick={(e) => { e.stopPropagation(); if (off) return; setAt(null); act(); }}
+                aria-disabled={!!off}
+                className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-[13px] transition-colors ${off ? "cursor-default" : "hover:bg-black/5"}`}
+                style={{ color: off ? (isDark ? dk.textMuted : c.textLight) : danger ? RED : isDark ? dk.text : c.text, borderTop: i && !section ? `1px solid ${tinted ? tintLine : line}` : undefined, backgroundColor: tinted ? tintBg : undefined }}
               >
                 <Icon size={15} className="flex-none" />
                 <span className="flex-1 text-right">{label}</span>
@@ -1030,6 +1044,7 @@ export type MenuItem = {
   danger?: boolean;
   section?: string; // a grey heading, with a line above it, opens a group of items
   tinted?: boolean; // on a grey background: the admin's actions on the whole library
+  off?: boolean;    // shown but unavailable, in grey; why is said in the prompt's own editing (Hanna, 2026-12-30)
 };
 // What an admin can do to any prompt in the library, for everyone (2026-12-20 meeting)
 export type AdminActions = { onSystem: (p: Prompt) => void; onEdit: (p: Prompt) => void; onDelete: (p: Prompt) => void };
@@ -1041,7 +1056,12 @@ export const menuFor = (
   onOpen?: (p: Prompt) => void, // the table's row click uses the prompt, so viewing it moves here
   onPin?: (id: string) => void,  // the table only: pinning to the top (Hanna, 2026-11-08)
   admin?: AdminActions,          // the table only, while an admin has "ניהול מאגר פרומפטים" on
-): MenuItem[] => [
+): MenuItem[] => pr.removed ? [
+  // removed from the library: it can only be read, and let go of
+  ...(onOpen ? [{ label: "צפייה בפרומפט", Icon: Eye, act: () => onOpen(pr) }] : []),
+  ...(pr.fav ? [{ label: "הסרה מהמועדפים", Icon: Bookmark, act: () => onFav(pr.id) }] : []),
+  ...(onPin && pr.pinned ? [{ label: "ביטול נעיצה", Icon: PinOff, act: () => onPin(pr.id) }] : []),
+] : [
   ...(onOpen ? [{ label: "צפייה בפרומפט", Icon: Eye, act: () => onOpen(pr) }] : []),
   { label: "שימוש בפרומפט", Icon: UseExampleIcon, act: () => onUse(pr) },
   // The bookmark is the quick gesture; this is where the action is named. A mark that only
@@ -1049,7 +1069,7 @@ export const menuFor = (
   { label: pr.fav ? "הסרה מהמועדפים" : "שמירה במועדפים", Icon: Bookmark, act: () => onFav(pr.id) },
   ...(onPin ? [{ label: pr.pinned ? "ביטול נעיצה" : "נעיצה למעלה", Icon: pr.pinned ? PinOff : Pin, act: () => onPin(pr.id) }] : []),
   { label: pr.source === "mine" ? "עריכה" : "עריכה ושמירה כשלי", Icon: Pencil, act: () => onEdit(pr) },
-  ...(pr.source === "mine" && !pr.copyOf ? [{ label: "שיתוף", Icon: FolderUsers, act: () => onShare(pr) }] : []),
+  ...(pr.source === "mine" ? [{ label: "שיתוף", Icon: FolderUsers, act: () => onShare(pr), ...(pr.fromRemoved ? { off: true } : {}) }] : []),
   ...(pr.source === "mine" || pr.author === ME
     ? [{ label: pr.source === "mine" ? "מחיקה" : "הסרה משיתוף", Icon: Trash2, act: () => onDelete(pr), danger: true }]
     : []),
@@ -1464,8 +1484,10 @@ export function PromptEditor({
   // emptied (dev, 2026-12-29). The user's own prompts get no such field (users' survey, same day).
   const copying = mode === "fork" || (mode === "edit" && !!initial?.copyOf);
   const [notesField] = useState(() => copying && !!initial?.userNotes);
-  // a library prompt (shared or system) isn't the copier's to share with everyone (Hanna, 2026-12-29)
-  const noShare = copying;
+  // No sharing in the window that makes the copy; once it's saved and edited it is theirs to share,
+  // from the row menu or its editing (Hanna with dev, 2026-12-30)
+  const noShare = mode === "fork";
+  const shareOff = mode === "edit" && !!initial?.fromRemoved;
   const [hits, setHits] = useState<Hit[]>([]);
   const [kept, setKept] = useState<Set<number>>(new Set());
   const [preShare, setPreShare] = useState<string | null>(null);   // the text as it was before the swap
@@ -1473,7 +1495,8 @@ export function PromptEditor({
   // the chat is there to be saved, so its buttons are live from the start.
   const snapshot = JSON.stringify({ name, body, parts, guidelines, caseType, matter, stage, court, share, anon, favNew, userNotes });
   const [startSnapshot] = useState(snapshot);
-  const untouched = mode !== "fromMessage" && snapshot === startSnapshot;
+  // a copy of a removed prompt is there to be saved as it is, so its buttons are live from the start
+  const untouched = mode !== "fromMessage" && !(mode === "fork" && initial?.removed) && snapshot === startSnapshot;
 
   const toggleShare = () => {
     if (lite) { setShare((v) => !v); return; }
@@ -1532,7 +1555,8 @@ export function PromptEditor({
         ratingSum: 0, ratingCount: 0, myRating: null,
       } as Prompt),
       caseType, matter, stage, court,
-      ...(mode === "fork" ? { basedOn: initial?.name, copyOf: initial?.source === "shared" ? "shared" as const : "system" as const } : {}),
+      ...(mode === "fork" ? { basedOn: initial?.name, copyOf: initial?.source === "shared" ? "shared" as const : "system" as const, ...(initial?.removed ? { fromRemoved: true } : {}) } : {}),
+      removed: undefined, removedReason: undefined,
       name: name.trim(), tags: [], edited: today(),
       body: cleanParts ? partsToText(cleanParts, guidelines) : body.trim(),
       parts: cleanParts,
@@ -1638,13 +1662,13 @@ export function PromptEditor({
             <span>השינויים יופיעו אצל כל המשתמשים.</span>
           </div>
         )}
-        {mode === "fork" && !untouched && (
+        {mode === "fork" && (!untouched || initial?.removed) && (
           <div
             className="mx-6 mb-3 px-3 py-2 rounded-[4px] text-[12.5px] leading-relaxed flex items-start gap-2"
             style={{ backgroundColor: isDark ? "#243354" : "#f0f5ff", color: isDark ? dk.text : c.darkBlue }}
           >
             <Info size={14} className="flex-none" style={{ marginTop: "2px" }} />
-            <span>הפרומפט המקורי נשאר במאגר כפי שהוא. נשמור בנוסף גם עותק שלך.</span>
+            <span>{initial?.removed ? "הפרומפט המקורי הוסר מהמאגר. העותק יישמר אצלך, ולא יהיה אפשר לשתף אותו." : "הפרומפט המקורי נשאר במאגר כפי שהוא. נשמור בנוסף גם עותק שלך."}</span>
           </div>
         )}
 
@@ -1734,7 +1758,13 @@ export function PromptEditor({
               פרומפט מועדף
             </button>
           )}
-          {mode !== "admin" && !noShare && <button onClick={toggleShare} className={`flex items-center gap-2 mt-3 text-[13px]`} style={{ color: textCol }}>
+          {shareOff && (
+            <div className="flex items-center gap-2 mt-3 text-[13px]" style={{ color: subCol }}>
+              <Info size={15} className="flex-none" />
+              אי אפשר לשתף: הפרומפט המקורי הוסר מהמאגר
+            </div>
+          )}
+          {mode !== "admin" && !noShare && !shareOff && <button onClick={toggleShare} className={`flex items-center gap-2 mt-3 text-[13px]`} style={{ color: textCol }}>
             <span
               className="size-[16px] flex-none flex items-center justify-center rounded-[3px]"
               style={{ border: `1px solid ${share ? c.primary : isDark ? dk.border : c.border}`, backgroundColor: share ? c.primary : "transparent" }}
@@ -1836,6 +1866,73 @@ export function PromptEditor({
         style={{ width: "min(760px, 92vw)", maxHeight: "88vh", backgroundColor: surface, fontFamily: FONT }}
       >
         <div className="flex-1 min-h-0 overflow-y-auto docs-scroll" dir="ltr"><div dir="rtl">{form}</div></div>
+        {footer}
+      </div>
+    </div>
+  );
+}
+
+// ── Removed from the library ───────────────────────────────────────────────
+// A favorite that an admin removed: read-only, with why it can't be used, and a way to let it go.
+export function PromptRemoved({ pr, isDark, pane, onUnfav, onFork, onClose }: {
+  pr: Prompt; isDark: boolean; pane?: boolean; onUnfav: () => void; onFork: () => void; onClose: () => void;
+}) {
+  const surface = isDark ? dk.surface : "white";
+  const textCol = isDark ? dk.text : c.text;
+  const subCol = isDark ? dk.textMuted : c.textLight;
+  const well = isDark ? dk.input : "#f4f6f9";
+  const body = (
+    <>
+      <div className="flex items-start px-6 pt-5 pb-4">
+        <div className="flex-1 min-w-0 text-[18px]" style={{ color: textCol, fontWeight: 400 }}>צפייה בפרומפט</div>
+        <button onClick={onClose} className="size-7 flex-none flex items-center justify-center rounded hover:bg-black/5 transition-colors" style={{ color: subCol }} title="סגירה">
+          <X size={18} />
+        </button>
+      </div>
+      <div className="mx-6 mb-3 px-3 py-2 rounded-[4px] text-[12.5px] leading-relaxed flex items-start gap-2" style={{ backgroundColor: well, color: textCol }}>
+        <Info size={14} className="flex-none" style={{ marginTop: "2px", color: subCol }} />
+        <span>
+          הפרומפט הוסר מהמאגר ואי אפשר להשתמש בו.
+          {pr.removedReason && <span className="block mt-0.5"><span style={{ fontWeight: 600 }}>סיבת ההסרה:</span> {pr.removedReason}</span>}
+        </span>
+      </div>
+      <div className="px-6 pb-2 text-[16px]" style={{ color: subCol }}>{pr.name}</div>
+      <div className="mx-6 mb-3 px-3 py-2.5 rounded-[4px] text-[14.5px] leading-relaxed whitespace-pre-wrap"
+        style={{ border: `1px solid ${isDark ? dk.border : c.inputBorder}`, color: subCol }}>{pr.body}</div>
+      {pr.userNotes && (
+        <div className="px-6 pb-3">
+          <div className="text-[13px] mb-1" style={{ color: subCol }}>הנחיות שימוש</div>
+          <div className="text-[14px] leading-relaxed whitespace-pre-wrap" style={{ color: subCol }}>{pr.userNotes}</div>
+        </div>
+      )}
+    </>
+  );
+  const footer = (
+    <div className="flex items-center justify-end gap-2 px-6 py-4" style={pane ? { borderTop: `1px solid ${isDark ? dk.border : "#eef2f7"}` } : undefined}>
+      {/* secondary, outlined in blue like the library's other secondary buttons */}
+      <button onClick={onFork} className="h-9 px-4 rounded-[4px] text-[14px] transition-colors hover:bg-black/5" style={{ border: `1px solid ${c.primary}`, color: c.primary }}>
+        שמירה כשלי
+      </button>
+      {pr.fav && (
+        <button onClick={onUnfav} className="h-9 px-4 rounded-[4px] text-[14px] transition-opacity hover:opacity-90" style={{ backgroundColor: c.primary, color: "white" }}>
+          הסרה מהמועדפים
+        </button>
+      )}
+    </div>
+  );
+  if (pane) {
+    return (
+      <div dir="rtl" className="h-full flex flex-col" style={{ backgroundColor: surface, fontFamily: FONT }}>
+        <div className="flex-1 min-h-0 overflow-y-auto docs-scroll" dir="ltr"><div dir="rtl" style={{ paddingBottom: "64px" }}>{body}</div></div>
+        {footer}
+      </div>
+    );
+  }
+  return (
+    <div className="fixed inset-0 z-[65] flex items-start justify-center pt-[6vh]" style={{ backgroundColor: "rgba(0,0,0,0.35)" }} onClick={onClose}>
+      <div dir="rtl" onClick={(e) => e.stopPropagation()} className="flex flex-col rounded-lg overflow-hidden shadow-2xl"
+        style={{ width: "min(760px, 92vw)", maxHeight: "88vh", backgroundColor: surface, fontFamily: FONT }}>
+        <div className="flex-1 min-h-0 overflow-y-auto docs-scroll" dir="ltr"><div dir="rtl">{body}</div></div>
         {footer}
       </div>
     </div>
@@ -1990,9 +2087,10 @@ export function PromptShare({
 
 // ── Confirm removing a prompt / withdrawing a share ────────────────────────
 export function PromptConfirm({
-  isDark, title, note, confirmLabel, onConfirm, onClose, safe, warn,
+  isDark, title, note, confirmLabel, onConfirm, onClose, safe, warn, children,
 }: {
   isDark: boolean; title: string; note: string; confirmLabel: string; onConfirm: () => void; onClose: () => void;
+  children?: ReactNode; // anything to fill in before confirming, under the note
   safe?: boolean; // nothing is lost, so the button is the ordinary blue rather than red
   warn?: boolean; // the button stays blue, and a "!" beside the title says something will be lost
 }) {
@@ -2010,7 +2108,8 @@ export function PromptConfirm({
           {warn && <TriangleAlert size={20} style={{ color: isDark ? dk.textMuted : c.iconGray, flexShrink: 0 }} />}
           {title}
         </div>
-        <div className="text-[15px] mt-2 leading-relaxed" style={{ color: subCol }}>{note}</div>
+        <div className="text-[15px] mt-2 leading-relaxed" style={{ color: textCol }}>{note}</div>
+        {children}
         <div className="flex items-center justify-end gap-2 mt-5">
           <button onClick={onClose} className="h-9 px-4 rounded-[4px] text-[14px] transition-colors hover:bg-black/5" style={{ border: `1px solid ${isDark ? dk.border : c.border}`, color: textCol }}>
             ביטול

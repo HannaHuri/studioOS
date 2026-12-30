@@ -553,6 +553,13 @@ export function PromptTablePanel({
           </div>
         );
       case "content":
+        // removed from the library: the name stays readable and the text gives way to a tag (Hanna, 2026-12-30)
+        if (pr.removed) return (
+          <div key={k} className="px-1.5 min-w-0 flex items-center"
+            onMouseEnter={(e) => setTip({ title: "הוסר מהמאגר", text: pr.removedReason ?? "לחיצה פותחת את הפרומפט לקריאה", x: e.clientX, y: e.clientY })} onMouseLeave={() => setTip(null)}>
+            <span className="h-5 px-1.5 rounded-[4px] text-[11.5px] leading-5 whitespace-nowrap" style={{ backgroundColor: isDark ? dk.input : "#eef0f4", color: subCol }}>הוסר מהמאגר</span>
+          </div>
+        );
         // one line, cut, or up to six with the wrap toggle (a detailed prompt runs far longer); the whole
         // text in the documents table's large tooltip (/lab's תקציר)
         return (
@@ -739,9 +746,9 @@ export function PromptTablePanel({
             return (
               <div
                 key={pr.id}
-                onClick={() => onUse(pr)}
+                onClick={() => (pr.removed ? onOpen(pr) : onUse(pr))}
                 onContextMenu={(e) => { e.preventDefault(); setCtxMenu((v) => ({ id: pr.id, x: e.clientX, y: e.clientY, n: (v?.n ?? 0) + 1 })); }}
-                title="לחיצה מכניסה את הפרומפט לצ'אט"
+                title={pr.removed ? "הפרומפט הוסר מהמאגר. לחיצה פותחת אותו לקריאה" : "לחיצה מכניסה את הפרומפט לצ'אט"}
                 className="group relative grid items-center cursor-pointer transition-colors"
                 style={{ gridTemplateColumns: cols, minHeight: "44px", borderBottom: `1px solid ${rowLine}`, backgroundColor: active ? activeBg : lastId === pr.id ? lastBg : surface }}
                 onMouseEnter={(e) => { if (!active) e.currentTarget.style.backgroundColor = isDark ? "rgba(255,255,255,0.03)" : "#f7f9fc"; }}
