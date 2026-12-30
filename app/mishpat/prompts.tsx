@@ -858,11 +858,7 @@ export function RowMenu({ items, isDark, openAt }: { items: MenuItem[]; isDark: 
                 style={{ color: off ? (isDark ? dk.textMuted : c.textLight) : danger ? RED : isDark ? dk.text : c.text, borderTop: i && !section ? `1px solid ${tinted ? tintLine : line}` : undefined, backgroundColor: tinted ? tintBg : undefined }}
               >
                 <Icon size={15} className="flex-none" />
-                {/* the reason on the same line, small, to keep the menu short (Hanna, 2026-12-30) */}
-                <span className="flex-1 text-right whitespace-nowrap">
-                  {label}
-                  {off && <span className="text-[11.5px] ms-1.5">· {off}</span>}
-                </span>
+                <span className="flex-1 text-right">{label}</span>
               </button>
             </Fragment>
           ))}
@@ -1048,7 +1044,7 @@ export type MenuItem = {
   danger?: boolean;
   section?: string; // a grey heading, with a line above it, opens a group of items
   tinted?: boolean; // on a grey background: the admin's actions on the whole library
-  off?: string;     // shown but unavailable: the grey line under it says why (dev, 2026-12-30)
+  off?: boolean;    // shown but unavailable, in grey; why is said in the prompt's own editing (Hanna, 2026-12-30)
 };
 // What an admin can do to any prompt in the library, for everyone (2026-12-20 meeting)
 export type AdminActions = { onSystem: (p: Prompt) => void; onEdit: (p: Prompt) => void; onDelete: (p: Prompt) => void };
@@ -1073,7 +1069,7 @@ export const menuFor = (
   { label: pr.fav ? "הסרה מהמועדפים" : "שמירה במועדפים", Icon: Bookmark, act: () => onFav(pr.id) },
   ...(onPin ? [{ label: pr.pinned ? "ביטול נעיצה" : "נעיצה למעלה", Icon: pr.pinned ? PinOff : Pin, act: () => onPin(pr.id) }] : []),
   { label: pr.source === "mine" ? "עריכה" : "עריכה ושמירה כשלי", Icon: Pencil, act: () => onEdit(pr) },
-  ...(pr.source === "mine" ? [{ label: "שיתוף", Icon: FolderUsers, act: () => onShare(pr), ...(pr.fromRemoved ? { off: "המקור הוסר מהמאגר" } : {}) }] : []),
+  ...(pr.source === "mine" ? [{ label: "שיתוף", Icon: FolderUsers, act: () => onShare(pr), ...(pr.fromRemoved ? { off: true } : {}) }] : []),
   ...(pr.source === "mine" || pr.author === ME
     ? [{ label: pr.source === "mine" ? "מחיקה" : "הסרה משיתוף", Icon: Trash2, act: () => onDelete(pr), danger: true }]
     : []),
@@ -2091,10 +2087,11 @@ export function PromptShare({
 
 // ── Confirm removing a prompt / withdrawing a share ────────────────────────
 export function PromptConfirm({
-  isDark, title, note, confirmLabel, onConfirm, onClose, safe, warn, children,
+  isDark, title, note, confirmLabel, onConfirm, onClose, safe, warn, children, plain,
 }: {
   isDark: boolean; title: string; note: string; confirmLabel: string; onConfirm: () => void; onClose: () => void;
   children?: ReactNode; // anything to fill in before confirming, under the note
+  plain?: boolean;      // the note in the regular text colour: it has to be read (Hanna, 2026-12-30)
   safe?: boolean; // nothing is lost, so the button is the ordinary blue rather than red
   warn?: boolean; // the button stays blue, and a "!" beside the title says something will be lost
 }) {
@@ -2112,7 +2109,7 @@ export function PromptConfirm({
           {warn && <TriangleAlert size={20} style={{ color: isDark ? dk.textMuted : c.iconGray, flexShrink: 0 }} />}
           {title}
         </div>
-        <div className="text-[15px] mt-2 leading-relaxed" style={{ color: subCol }}>{note}</div>
+        <div className="text-[15px] mt-2 leading-relaxed" style={{ color: plain ? textCol : subCol }}>{note}</div>
         {children}
         <div className="flex items-center justify-end gap-2 mt-5">
           <button onClick={onClose} className="h-9 px-4 rounded-[4px] text-[14px] transition-colors hover:bg-black/5" style={{ border: `1px solid ${isDark ? dk.border : c.border}`, color: textCol }}>
