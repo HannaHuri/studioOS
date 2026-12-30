@@ -854,13 +854,14 @@ export function RowMenu({ items, isDark, openAt }: { items: MenuItem[]; isDark: 
               <button
                 onClick={(e) => { e.stopPropagation(); if (off) return; setAt(null); act(); }}
                 aria-disabled={!!off}
-                className={`w-full flex items-start gap-2.5 px-3 py-2.5 text-[13px] transition-colors ${off ? "cursor-default" : "hover:bg-black/5"}`}
+                className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-[13px] transition-colors ${off ? "cursor-default" : "hover:bg-black/5"}`}
                 style={{ color: off ? (isDark ? dk.textMuted : c.textLight) : danger ? RED : isDark ? dk.text : c.text, borderTop: i && !section ? `1px solid ${tinted ? tintLine : line}` : undefined, backgroundColor: tinted ? tintBg : undefined }}
               >
-                <span className="flex-none" style={{ marginTop: "1px" }}><Icon size={15} /></span>
-                <span className="flex-1 text-right">
+                <Icon size={15} className="flex-none" />
+                {/* the reason on the same line, small, to keep the menu short (Hanna, 2026-12-30) */}
+                <span className="flex-1 text-right whitespace-nowrap">
                   {label}
-                  {off && <span className="block text-[12px] mt-0.5 leading-snug" style={{ maxWidth: "200px" }}>{off}</span>}
+                  {off && <span className="text-[11.5px] ms-1.5">· {off}</span>}
                 </span>
               </button>
             </Fragment>
@@ -1072,7 +1073,7 @@ export const menuFor = (
   { label: pr.fav ? "הסרה מהמועדפים" : "שמירה במועדפים", Icon: Bookmark, act: () => onFav(pr.id) },
   ...(onPin ? [{ label: pr.pinned ? "ביטול נעיצה" : "נעיצה למעלה", Icon: pr.pinned ? PinOff : Pin, act: () => onPin(pr.id) }] : []),
   { label: pr.source === "mine" ? "עריכה" : "עריכה ושמירה כשלי", Icon: Pencil, act: () => onEdit(pr) },
-  ...(pr.source === "mine" ? [{ label: "שיתוף", Icon: FolderUsers, act: () => onShare(pr), ...(pr.fromRemoved ? { off: "אי אפשר לשתף: הפרומפט המקורי הוסר מהמאגר" } : {}) }] : []),
+  ...(pr.source === "mine" ? [{ label: "שיתוף", Icon: FolderUsers, act: () => onShare(pr), ...(pr.fromRemoved ? { off: "המקור הוסר מהמאגר" } : {}) }] : []),
   ...(pr.source === "mine" || pr.author === ME
     ? [{ label: pr.source === "mine" ? "מחיקה" : "הסרה משיתוף", Icon: Trash2, act: () => onDelete(pr), danger: true }]
     : []),
